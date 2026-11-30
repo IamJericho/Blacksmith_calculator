@@ -60,9 +60,9 @@
     }
     return restored;
   };
-  window.blacksmithOrderMaterials=function(order){
+  window.blacksmithOrderMaterials=function(order,{allowPartial=false}={}){
     const selects=[...document.querySelectorAll('select[data-group]')],norm=v=>v.toLowerCase().replace(/[–—|:_]/g,' ').replace(/\s+/g,' ').trim();
-    const entries=selects.map((s,key)=>({key,group:s.dataset.group,aliases:[norm(s.dataset.name),norm(s.dataset.name.split('|').pop())]}));const parsed=window.parsePastedBlacksmithOrders(order.items,entries);if(parsed.errors.length||!parsed.totals.size)throw Error('Cannot read the materials for this order.');const materials={},eligible={},missing=[];
+    const entries=selects.map((s,key)=>({key,group:s.dataset.group,aliases:[norm(s.dataset.name),norm(s.dataset.name.split('|').pop())]}));const parsed=window.parsePastedBlacksmithOrders(order.items,entries);if(!allowPartial&&(parsed.errors.length||!parsed.totals.size))throw Error('Cannot read the materials for this order.');const materials={},eligible={},missing=[...parsed.errors];
     for(const [key,quantity]of parsed.totals){const s=selects[key],[category,name]=s.dataset.name.split('|'),g=s.dataset.group;const saddle=['regular','platform','teksaddles'].includes(g),collection=g.startsWith('cursed')?BLACKSMITH.cursed:BLACKSMITH.equipment,item=saddle?BLACKSMITH.saddles[g][category]:collection[g.endsWith('2')?'tier2':'tier1'][category][name];if(!item.materials||!Object.keys(item.materials).length){missing.push(name||category);continue;}for(const [code,qty]of Object.entries(item.materials)){if(['D','J','Q'].includes(code))continue;materials[code]=(materials[code]||0)+qty*quantity;if(!saddle&&['weapons','tools','armor','tek'].includes(category))eligible[code]=(eligible[code]||0)+qty*quantity;}}
     if(order.reinforced)for(const [code,qty]of Object.entries(eligible))materials[code]+=Math.ceil(qty*.285);return {materials,missing};
   };

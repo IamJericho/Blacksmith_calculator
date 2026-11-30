@@ -2,6 +2,10 @@
 
 Dated, readable records for ChatGPT, Codex and the owner. This log begins with November 7, 2026; earlier repository commits remain the source for older changes. Current source may supersede a dated snapshot.
 
+## November 30, 2026 — Item Analytics category tabs
+
+Item Analytics shows the top 25 overall or within the selected catalog category. Materials and Items now include historical imports using the Tek Revenue date when the crafting date is missing. Pending publication. [Update details](docs/updates/2026-11-30.md)
+
 ## November 29, 2026 — saved sign-in and pasted orders
 
 If a connection problem interrupts a saved sign-in, the sign-in page offers a retry and checks again when the browser comes online. Pending publication. [Update details](docs/updates/2026-11-29.md)

@@ -69,8 +69,7 @@
         const amount = Number(match[1].replaceAll(',', ''));
         if (!Number.isFinite(amount)) continue;
 
-        const day = [order.paidAt, order.importedOrderAt, order.completedAt]
-          .map(usageDate).find(Boolean);
+        const day = window.blacksmithPaymentReportDate(order);
         if (range && (!day || day < range.start || day >= range.end)) continue;
         total += amount;
         count++;
