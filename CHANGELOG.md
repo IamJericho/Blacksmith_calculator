@@ -2,6 +2,12 @@
 
 Dated, readable records for ChatGPT, Codex and the owner. This log begins with November 7, 2026; earlier repository commits remain the source for older changes. Current source may supersede a dated snapshot.
 
+## November 29, 2026 — saved sign-in and pasted orders
+
+If a connection problem interrupts a saved sign-in, the sign-in page offers a retry and checks again when the browser comes online. Pending publication. [Update details](docs/updates/2026-11-29.md)
+
+Paste orders accepts compact Discord orders with comma-separated items and optional customer names. The paste field decodes URL-encoded order messages copied on mobile. Pending publication. [Update details](docs/updates/2026-11-29.md#paste-orders)
+
 ## November 24, 2026 — retain outside-order PINs
 
 Outside-order PINs persist across page refreshes in the existing cloud-synced settings. Dedicated outside-order locations C11 and C12 are separate from regular order rooms. [Update details](docs/updates/2026-11-24.md)
