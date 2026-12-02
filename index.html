@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" class="auth-locked">
 
-<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-GT0b6VkkHY/11A3bZ7lKEtkcFUOqmABorzb4zmjV9dY=' 'sha256-LPEEP/t2sSs2M1r3bkyEBiQQekMo2VkSdrpaLbHa7Yo=' 'sha256-tspT7QbGYaVEEzUjbekI1N1UlZKaS/6hjhzouCRPFmg=' 'sha256-8xxXphzpL88DVJ/K/BjVu/ovzFJoAFIoOfRo5y9J0lE=' 'sha256-W0NNZ2zBk9JkVLlk3Ja0hVq4QHb1jiv3i2oAO++laGw=' 'sha256-eqIgM4E0U+kPXmqmsVkbN3xwagFDbK/hSr6uZE3oI1I=' 'sha256-pbJuoEMPZFyauxq18xthpg806wqMmYhali4AM5chsVc=' 'sha256-TNat2um8FdRRnPH5ysAdw7L18qJpo4KQ9QiE6bE+EGM=' 'sha256-iz8kqLOiCh7jJs80aVD8NuFpdaJ8dik4lh/phfMzAIw=' 'sha256-KiPKGKqEYLA+6m3jF3NvgbWBh7gUp+8ubrfNDVIU7Es=' 'sha256-w7nEVI9bJL9f+9mYnjtGaHVeB3VXPRPfGelVnPF/y7A='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://blacksmith-sync.h255y626rp.workers.dev; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'"><meta name="referrer" content="no-referrer"><script src="theme.js?v=20261026-site"></script>
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-GT0b6VkkHY/11A3bZ7lKEtkcFUOqmABorzb4zmjV9dY=' 'sha256-LPEEP/t2sSs2M1r3bkyEBiQQekMo2VkSdrpaLbHa7Yo=' 'sha256-tspT7QbGYaVEEzUjbekI1N1UlZKaS/6hjhzouCRPFmg=' 'sha256-8xxXphzpL88DVJ/K/BjVu/ovzFJoAFIoOfRo5y9J0lE=' 'sha256-W0NNZ2zBk9JkVLlk3Ja0hVq4QHb1jiv3i2oAO++laGw=' 'sha256-eqIgM4E0U+kPXmqmsVkbN3xwagFDbK/hSr6uZE3oI1I=' 'sha256-pbJuoEMPZFyauxq18xthpg806wqMmYhali4AM5chsVc=' 'sha256-McrkcBN8a+E9iRE43LxZbe0nL8Lsk+fuaAh8I0ADn6k=' 'sha256-iz8kqLOiCh7jJs80aVD8NuFpdaJ8dik4lh/phfMzAIw=' 'sha256-KiPKGKqEYLA+6m3jF3NvgbWBh7gUp+8ubrfNDVIU7Es=' 'sha256-w7nEVI9bJL9f+9mYnjtGaHVeB3VXPRPfGelVnPF/y7A='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://blacksmith-sync.h255y626rp.workers.dev; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'"><meta name="referrer" content="no-referrer"><script src="theme.js?v=20261026-site"></script>
 <style>html.auth-locked body{visibility:hidden!important}</style><script src="auth-client.js?v=20261026-public"></script><script src="auth-gate.js?v=20261026"></script>
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=forge-20261017">
   <meta charset="utf-8">
@@ -1239,26 +1239,21 @@ window.formatBlacksmithItemList=function(entries){
     occupied=new Set(saved.filter(key=>outsidePickupSlots.some(slot=>slotKey(slot)===key)));
   }
   try{loadOccupied();}catch(_){get('readyOrdersStatus').textContent='Outside-room occupancy could not be loaded. Reload before changing it.';}
-  const outsideRoomControls=document.createElement('section');
-  outsideRoomControls.className='output';
-  const outsideRoomHeading=document.createElement('h3');outsideRoomHeading.textContent='Outside rooms';
-  const outsideRoomNote=document.createElement('p');outsideRoomNote.className='note';outsideRoomNote.textContent='Mark a room occupied to show it as an Outside Order. Available rooms stay hidden from the order list.';
-  const outsideRoomButtons=document.createElement('div');outsideRoomButtons.className='order-management-actions';outsideRoomButtons.setAttribute('role','group');outsideRoomButtons.setAttribute('aria-label','Outside-room occupancy');
   const outsideOccupancyButtons=new Map();
-  function syncOutsideOccupancyControls(){for(const slot of outsidePickupSlots){const button=outsideOccupancyButtons.get(slotKey(slot));if(!button)continue;const active=occupied.has(slotKey(slot));button.textContent=slot.room+slot.vault+' · '+(active?'Occupied':'Available');button.setAttribute('aria-pressed',String(active));button.className='btn '+(active?'btn-primary':'btn-secondary');}}
-  for(const slot of outsidePickupSlots){
+  function syncOutsideOccupancyControls(){for(const slot of outsidePickupSlots){const button=outsideOccupancyButtons.get(slotKey(slot));if(!button)continue;const active=occupied.has(slotKey(slot));button.textContent=active?'Occupied':'Available';button.setAttribute('aria-pressed',String(active));button.className='btn '+(active?'btn-primary':'btn-secondary');}}
+  function createOutsideOccupancyButton(slot){
     const key=slotKey(slot),button=document.createElement('button');button.type='button';button.setAttribute('aria-label',slot.room+slot.vault+' occupied');outsideOccupancyButtons.set(key,button);
     button.addEventListener('click',()=>{
       try{
         loadOccupied();const next=new Set(JSON.parse(localStorage.getItem(occupiedKey)||'[]')),active=!occupied.has(key);
         if(active)next.add(key);else next.delete(key);
-        localStorage.setItem(occupiedKey,JSON.stringify([...next]));loadOccupied();render();
-        get('readyOrdersStatus').textContent=slot.room+slot.vault+' marked '+(active?'occupied. It is shown as an Outside Order.':'available. It is hidden from the order list.');
+        localStorage.setItem(occupiedKey,JSON.stringify([...next]));loadOccupied();
+        render();(outsideOccupancyButtons.get(key)||outsideFilter).focus({preventScroll:true});
+        get('readyOrdersStatus').textContent=slot.room+slot.vault+' marked '+(active?'occupied. It counts as an Outside Order.':'available. Its room card stays in Outside Orders, but it no longer counts as an order.');
       }catch(_){syncOutsideOccupancyControls();get('readyOrdersStatus').textContent='Outside-room occupancy could not be saved. No occupancy change was applied.';}
-    });outsideRoomButtons.append(button);
+    });syncOutsideOccupancyControls();return button;
   }
-  outsideRoomControls.append(outsideRoomHeading,outsideRoomNote,outsideRoomButtons);get('readyOrderCards').before(outsideRoomControls);syncOutsideOccupancyControls();
-  function matchingOutsidePickups(query){return outsidePickupSlots.filter(slot=>occupied.has(slotKey(slot))&&(slot.room+slot.vault).toLowerCase().includes(query.replace(/\s+/g,'')));}
+  function matchingOutsidePickups(query,occupiedOnly=true){return outsidePickupSlots.filter(slot=>(!occupiedOnly||occupied.has(slotKey(slot)))&&(slot.room+slot.vault).toLowerCase().includes(query.replace(/\s+/g,'')));}
   const outsidePickupPins = new Map();
   const outsidePickupPrefsKey = 'blacksmith-internal-items-v1';
   function loadOutsidePickupPins() {
@@ -1280,16 +1275,17 @@ window.formatBlacksmithItemList=function(entries){
   }
   function renderOutsidePickups(query, standalone = true) {
     const cards = get('readyOrderCards');
+    outsideOccupancyButtons.clear();
     try { loadOutsidePickupPins(); }
     catch (_) {
       get('readyOrdersStatus').textContent = 'Saved outside-order PINs could not be loaded. Reload before copying pickup instructions.';
       return;
     }
-    const locations = matchingOutsidePickups(query);
-    if (standalone) get('readyFilterSummary').textContent = 'Showing ' + locations.length + ' occupied outside-order locations.';
+    const locations = matchingOutsidePickups(query, !standalone);
+    if (standalone) get('readyFilterSummary').textContent = 'Showing ' + locations.length + ' outside rooms · ' + occupied.size + ' occupied outside order' + (occupied.size === 1 ? '' : 's') + '.';
     if (!locations.length && standalone) {
       const empty = document.createElement('p');
-      empty.textContent = occupied.size ? 'No occupied outside rooms match your search.' : 'No outside rooms are occupied. Mark C11 or C12 occupied above to show an Outside Order.';
+      empty.textContent = 'No outside rooms match your search.';
       cards.append(empty);
     }
     for (const slot of locations) {
@@ -1384,6 +1380,7 @@ window.formatBlacksmithItemList=function(entries){
       copy.className = 'btn btn-primary';
       copy.textContent = 'Copy pickup instructions';
       copy.setAttribute('aria-label', 'Copy pickup instructions for vault ' + slot.room + slot.vault);
+      copy.disabled = !occupied.has(key);
       const preview = document.createElement('textarea');
       preview.className = 'form-control';
       preview.readOnly = true;
@@ -1447,8 +1444,8 @@ window.formatBlacksmithItemList=function(entries){
           get('readyOrdersStatus').textContent = 'The new PIN could not be saved. The displayed PIN has not been changed.';
         }
       });
-      actions.append(edit, refreshPin, copy);
-      const outsideLabel=document.createElement('p');outsideLabel.className='note';outsideLabel.textContent='Outside order · Occupied';
+      actions.append(createOutsideOccupancyButton(slot), edit, refreshPin, copy);
+      const outsideLabel=document.createElement('p');outsideLabel.className='note';outsideLabel.textContent=occupied.has(key)?'Outside order · Occupied':'Outside room · Available';
       card.append(title, outsideLabel, preview, actions);
       cards.append(card);
     }
