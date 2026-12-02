@@ -2,6 +2,10 @@
 
 Dated, readable records for ChatGPT, Codex and the owner. This log begins with November 7, 2026; earlier repository commits remain the source for older changes. Current source may supersede a dated snapshot.
 
+## December 1, 2026 — outside-room occupancy
+
+C11 and C12 have saved Occupied toggles. Occupied rooms appear as Outside Orders in the order list; available rooms do not. Both remain dedicated to outside orders. [Update details](docs/updates/2026-12-01-outside-occupancy.md)
+
 ## December 1, 2026 — refresh outside-room PINs
 
 Outside-room cards have a Refresh PIN button beside Edit and Copy pickup instructions. It saves a different four-digit PIN and updates the displayed instructions. Page refreshes retain the saved PIN. [Update details](docs/updates/2026-12-01-outside-pins.md)
