@@ -2,6 +2,10 @@
 
 Dated, readable records for ChatGPT, Codex and the owner. This log begins with November 7, 2026; earlier repository commits remain the source for older changes. Current source may supersede a dated snapshot.
 
+## December 1, 2026 — refresh outside-room PINs
+
+Outside-room cards have a Refresh PIN button beside Edit and Copy pickup instructions. It saves a different four-digit PIN and updates the displayed instructions. Page refreshes retain the saved PIN. [Update details](docs/updates/2026-12-01-outside-pins.md)
+
 ## December 1, 2026 — cloud recovery safeguards
 
 Cloud loads retain and verify a separate browser recovery copy before replacing device data. Recovery copies can be downloaded from Cloud saving. Missing storage or edits made during backup stop replacement. A Worker parsing optimization reduces login CPU work without changing password hashing. Published to GitHub Pages; the live owner page references the new asset version and the served script matches the tested file. [Update details](docs/updates/2026-12-01.md)
