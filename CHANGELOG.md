@@ -4,7 +4,7 @@ Dated, readable records for ChatGPT, Codex and the owner. This log begins with N
 
 ## December 1, 2026 — cloud recovery safeguards
 
-Cloud loads retain and verify a separate browser recovery copy before replacing device data. Recovery copies can be downloaded from Cloud saving. Missing storage or edits made during backup stop replacement. A Worker parsing optimization reduces login CPU work without changing password hashing. Frontend publication pending. [Update details](docs/updates/2026-12-01.md)
+Cloud loads retain and verify a separate browser recovery copy before replacing device data. Recovery copies can be downloaded from Cloud saving. Missing storage or edits made during backup stop replacement. A Worker parsing optimization reduces login CPU work without changing password hashing. Published to GitHub Pages; the live owner page references the new asset version and the served script matches the tested file. [Update details](docs/updates/2026-12-01.md)
 
 ## November 30, 2026 — Item Analytics category tabs
 
