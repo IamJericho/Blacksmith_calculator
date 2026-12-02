@@ -2,6 +2,10 @@
 
 Dated, readable records for ChatGPT, Codex and the owner. This log begins with November 7, 2026; earlier repository commits remain the source for older changes. Current source may supersede a dated snapshot.
 
+## December 1, 2026 — prevent startup-only cloud conflicts
+
+Sync now compares the account’s data before and after page initialization, so startup-derived values do not masquerade as unsynced edits when cloud data advances. Genuine edits still pause synchronization, with section names shown for internal-page conflicts. [Update details](docs/updates/2026-12-01-startup-sync.md)
+
 ## December 1, 2026 — room controls stay on each card
 
 The Outside Orders view always shows both C11 and C12. Each Occupied toggle sits beside its room’s Edit, Refresh PIN and Copy controls. The tab count and All Orders still count/show only occupied rooms. [Update details](docs/updates/2026-12-01-outside-card-controls.md)
