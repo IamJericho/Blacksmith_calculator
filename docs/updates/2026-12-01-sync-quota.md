@@ -12,4 +12,4 @@ Cloud saving includes **Download this device’s data**, which needs no cloud co
 
 Seventeen fake-data tests pass, including metadata writes under quota pressure, migration failure and read-back verification failure, persistence through a new page, account isolation, startup-only conflicts, and preservation of genuine edits. A real local Chrome fixture deliberately filled its isolated localStorage until QuotaExceededError, then migrated the comparison state and legacy backup, displayed both retained recovery copies, reloaded, and reached Cloud: Saved. All fixture uploads were disabled. This is not a physical iPhone Safari verification.
 
-The new export uses existing button styling and the live status region. Full accessibility conformance and assistive-technology coverage are not claimed. Publication pending.
+The new export uses existing button styling and the live status region. Full accessibility conformance and assistive-technology coverage are not claimed. Published to GitHub Pages; the live page and sync script match the tested files. A retry on the affected phone is still needed to confirm its result.
