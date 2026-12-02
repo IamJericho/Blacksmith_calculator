@@ -2,6 +2,10 @@
 
 Dated, readable records for ChatGPT, Codex and the owner. This log begins with November 7, 2026; earlier repository commits remain the source for older changes. Current source may supersede a dated snapshot.
 
+## December 1, 2026 — reduce browser storage used by cloud sync
+
+Cloud comparison data now uses separate browser storage, and older automatic backups are migrated and verified before their localStorage duplicates are removed. Cloud saving also offers a direct device-data download. [Update details](docs/updates/2026-12-01-sync-quota.md)
+
 ## December 1, 2026 — prevent startup-only cloud conflicts
 
 Sync now compares the account’s data before and after page initialization, so startup-derived values do not masquerade as unsynced edits when cloud data advances. Genuine edits still pause synchronization, with section names shown for internal-page conflicts. [Update details](docs/updates/2026-12-01-startup-sync.md)
