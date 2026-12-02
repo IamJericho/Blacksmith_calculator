@@ -2,6 +2,10 @@
 
 Dated, readable records for ChatGPT, Codex and the owner. This log begins with November 7, 2026; earlier repository commits remain the source for older changes. Current source may supersede a dated snapshot.
 
+## December 1, 2026 — cloud recovery safeguards
+
+Cloud loads retain and verify a separate browser recovery copy before replacing device data. Recovery copies can be downloaded from Cloud saving. Missing storage or edits made during backup stop replacement. A Worker parsing optimization reduces login CPU work without changing password hashing. Frontend publication pending. [Update details](docs/updates/2026-12-01.md)
+
 ## November 30, 2026 — Item Analytics category tabs
 
 Item Analytics shows the top 25 overall or within the selected catalog category. Materials and Items now include historical imports using the Tek Revenue date when the crafting date is missing. Pending publication. [Update details](docs/updates/2026-11-30.md)
