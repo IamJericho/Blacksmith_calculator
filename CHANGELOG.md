@@ -2,6 +2,10 @@
 
 Dated, readable records for ChatGPT, Codex and the owner. This log begins with November 7, 2026; earlier repository commits remain the source for older changes. Current source may supersede a dated snapshot.
 
+## December 4, 2026 — link earlier orders by customer name
+
+Edit customer can link other orders with the same name and a missing Discord ID, even across different dates. Pending publication. [Update details](docs/updates/2026-12-04-history-customer.md#link-orders-by-name)
+
 ## December 4, 2026 — dark-mode dropdown arrow
 
 The Order History Discord ID dropdown and other order-page selects show one arrow in dark mode. Pending publication. [Update details](docs/updates/2026-12-04-history-customer.md#dark-mode-dropdown)

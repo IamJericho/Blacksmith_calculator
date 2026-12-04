@@ -8,6 +8,15 @@
  const key=name=>{const value=String(name||'').trim(),id=value.match(/<@!?(\d+)>/);return id?'discord:'+id[1]:value.toLowerCase().replace(/^@/,'');};
  function remembered(name){const target=key(name);if(!target||['unassigned order','your name'].includes(target))return '';return [...(read(PREF).orderHistory||[]),...read(ACTIVE)].filter(o=>key(o.name)===target&&o.orderName?.trim()).sort((a,b)=>(Date.parse(b.editedAt||b.createdAt||b.completedAt)||0)-(Date.parse(a.editedAt||a.createdAt||a.completedAt)||0))[0]?.orderName||'';}
  function updated(message){window.dispatchEvent(new Event('blacksmith-order-management-updated'));window.blacksmithNotify(message);}
+ function matchingUnlinkedOrders(order,history){
+  const customer=(/<@!?\d+>/.test(order.name)?order.orderName:order.name)||'';
+  const normalize=value=>value.normalize('NFKC').trim().replace(/^#{1,6}\s+/,'').replace(/^@/,'').replace(/\s+/g,' ').toLowerCase();
+  const target=normalize(customer);
+  if(!target||['unassigned order','your name'].includes(target))return [];
+  return history.filter(candidate=>candidate.id!==order.id
+   &&!/<@!?\d+>/.test(candidate.name)
+   &&normalize(candidate.name)===target);
+ }
  function saveName(order,trigger){
   const {d,form,error,close}=dialog('Edit customer',trigger);
   create('p',order.name,form);
@@ -18,6 +27,11 @@
   const name=field(form,'Saved name (optional)');
   name.maxLength=120;
   name.value=order.orderName||'';
+  const matches=matchingUnlinkedOrders(order,read(PREF).orderHistory||[]);
+  const applyToMatches=field(form,'Also link '+matches.length+' other '+(matches.length===1?'order':'orders')+' with this customer name','checkbox');
+  applyToMatches.parentElement.hidden=!matches.length;
+  applyToMatches.className='';
+  if(matches.length)create('p','Select this only if those orders belong to the same Discord user.',form).className='note';
   actions(form,close,'Save customer');
   discord.addEventListener('input',()=>{discord.removeAttribute('aria-invalid');error.textContent='';});
   form.addEventListener('submit',e=>{
@@ -35,9 +49,15 @@
     if(!current)throw Error('This order is no longer in history. Refresh and try again.');
     if(current.name!==order.name||(current.orderName||'')!==(order.orderName||''))throw Error('The customer changed on another screen. Close and reopen this window.');
     const customerKey=key(current.name);
+    const history=prefs.orderHistory||[];
     const copies=id&&customerKey&&!['unassigned order','your name'].includes(customerKey)&&!/<@!?\d+>/.test(current.name)
-     ?(prefs.orderHistory||[]).filter(candidate=>candidate.id!==current.id&&!/<@!?\d+>/.test(candidate.name)&&window.blacksmithHistoryDuplicates.exact(current,candidate))
+     ?history.filter(candidate=>candidate.id!==current.id&&!/<@!?\d+>/.test(candidate.name)&&window.blacksmithHistoryDuplicates.exact(current,candidate))
      :[];
+    const matchingIds=new Set(matches.map(candidate=>candidate.id));
+    const sameName=id&&applyToMatches.checked
+     ?matchingUnlinkedOrders(current,history).filter(candidate=>matchingIds.has(candidate.id))
+     :[];
+    const linked=new Set([...copies,...sameName]);
     const previousName=current.name;
     current.orderName=name.value.trim();
     if(id){
@@ -45,14 +65,14 @@
      current.name='<@'+id+'>';
     }
     current.editedAt=new Date().toISOString();
-    for(const copy of copies){
+    for(const copy of linked){
      if(!copy.orderName&&!['unassigned order','your name'].includes(key(copy.name)))copy.orderName=copy.name.trim();
      copy.name=current.name;
      copy.editedAt=current.editedAt;
     }
     localStorage.setItem(PREF,JSON.stringify(prefs));
     close();
-    updated(copies.length?'Discord ID also added to '+copies.length+' duplicate '+(copies.length===1?'order.':'orders.'):'Customer updated in Order History.');
+    updated(linked.size?'Discord ID also added to '+linked.size+' other '+(linked.size===1?'order.':'orders.'):'Customer updated in Order History.');
    }catch(ex){error.textContent=ex.message;}
   });
   d.showModal();
