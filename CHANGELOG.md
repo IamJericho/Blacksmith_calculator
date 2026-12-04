@@ -4,7 +4,7 @@ Dated, readable records for ChatGPT, Codex and the owner. This log begins with N
 
 ## December 4, 2026 — outside room occupancy controls
 
-Outside rooms change occupancy without a confirmation message. Choose Buying or Selling after marking a room occupied. Cards start minimized with vault, occupancy, and trade status visible. Occupied rooms show the Buying and Selling buttons in the compact view. Pending publication. [Update details](docs/updates/2026-12-04-outside-rooms.md)
+Outside rooms change occupancy without a confirmation message. Choose Buying or Selling after marking a room occupied. Cards start minimized with vault, occupancy, and trade status visible. Occupied rooms show trade controls in the compact view, and the selected button indicates the current trade type. Refresh PIN is available in the compact view. Expanded occupied rooms offer face-to-face trade and updated Vault and Dedi messages. Pending publication. [Update details](docs/updates/2026-12-04-outside-rooms.md)
 
 ## December 3, 2026 — outside buying and selling rooms
 
