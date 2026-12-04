@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" class="auth-locked">
 
-<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-GT0b6VkkHY/11A3bZ7lKEtkcFUOqmABorzb4zmjV9dY=' 'sha256-LPEEP/t2sSs2M1r3bkyEBiQQekMo2VkSdrpaLbHa7Yo=' 'sha256-tspT7QbGYaVEEzUjbekI1N1UlZKaS/6hjhzouCRPFmg=' 'sha256-8xxXphzpL88DVJ/K/BjVu/ovzFJoAFIoOfRo5y9J0lE=' 'sha256-W0NNZ2zBk9JkVLlk3Ja0hVq4QHb1jiv3i2oAO++laGw=' 'sha256-eqIgM4E0U+kPXmqmsVkbN3xwagFDbK/hSr6uZE3oI1I=' 'sha256-pbJuoEMPZFyauxq18xthpg806wqMmYhali4AM5chsVc=' 'sha256-KBTmDE54XcpRhsj5pHAACZ5XggZ4ap4KOBeCJDH+TR4=' 'sha256-iz8kqLOiCh7jJs80aVD8NuFpdaJ8dik4lh/phfMzAIw=' 'sha256-KiPKGKqEYLA+6m3jF3NvgbWBh7gUp+8ubrfNDVIU7Es=' 'sha256-w7nEVI9bJL9f+9mYnjtGaHVeB3VXPRPfGelVnPF/y7A='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://blacksmith-sync.h255y626rp.workers.dev; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'"><meta name="referrer" content="no-referrer"><script src="theme.js?v=20261026-site"></script>
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-GT0b6VkkHY/11A3bZ7lKEtkcFUOqmABorzb4zmjV9dY=' 'sha256-LPEEP/t2sSs2M1r3bkyEBiQQekMo2VkSdrpaLbHa7Yo=' 'sha256-tspT7QbGYaVEEzUjbekI1N1UlZKaS/6hjhzouCRPFmg=' 'sha256-8xxXphzpL88DVJ/K/BjVu/ovzFJoAFIoOfRo5y9J0lE=' 'sha256-W0NNZ2zBk9JkVLlk3Ja0hVq4QHb1jiv3i2oAO++laGw=' 'sha256-eqIgM4E0U+kPXmqmsVkbN3xwagFDbK/hSr6uZE3oI1I=' 'sha256-pbJuoEMPZFyauxq18xthpg806wqMmYhali4AM5chsVc=' 'sha256-StQ0RulUd+aTyU+DX+UaFJ+Cn1Vvj0Bissvhu4OpcAo=' 'sha256-iz8kqLOiCh7jJs80aVD8NuFpdaJ8dik4lh/phfMzAIw=' 'sha256-KiPKGKqEYLA+6m3jF3NvgbWBh7gUp+8ubrfNDVIU7Es=' 'sha256-w7nEVI9bJL9f+9mYnjtGaHVeB3VXPRPfGelVnPF/y7A='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://blacksmith-sync.h255y626rp.workers.dev; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'"><meta name="referrer" content="no-referrer"><script src="theme.js?v=20261026-site"></script>
 <style>html.auth-locked body{visibility:hidden!important}</style><script src="auth-client.js?v=20261026-public"></script><script src="auth-gate.js?v=20261201-startup-baseline"></script>
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=forge-20261017">
   <meta charset="utf-8">
@@ -104,13 +104,17 @@ pre,h1,h2,h3,p,label{overflow-wrap:anywhere}
 <script src="order-history-summary.js?v=20261103"></script><style>.order-summary-controls{display:flex;flex-direction:column;gap:10px;align-items:flex-end;min-width:0;max-width:100%}.order-summary-controls .order-f2f-fulfillment{gap:8px 16px}.order-summary-controls .check{margin:0;min-height:44px}.history-order-summary{font-size:14px;line-height:1.6;margin:10px 0;overflow-wrap:anywhere}@media(max-width:760px){.order-summary-controls{align-items:flex-start}}</style>
 <link rel="stylesheet" href="history-collapse.css?v=20261103"><script src="history-collapse.js?v=20261107-starfall"></script>
 <style>
-.outside-room-card{--trade-text:#174c7a;--trade-bg:#e7f2ff;--trade-line:#25639b;border-left:6px solid var(--trade-line)}
+.outside-room-card{border-left:6px solid var(--line)}
+.outside-room-card[data-trade-type]{--trade-text:#174c7a;--trade-bg:#e7f2ff;--trade-line:#25639b;border-left:6px solid var(--trade-line)}
 .outside-room-card[data-trade-type=selling]{--trade-text:#225b37;--trade-bg:#e6f3e9;--trade-line:#2d7747}
 .internal-tools .output.outside-room-card{padding:20px 24px;min-width:0;overflow-wrap:anywhere}
+.outside-room-summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px}
+.outside-room-summary .note{margin:0}
+.outside-room-summary .btn{min-height:44px}
 .outside-trade-badge{display:inline-block;padding:3px 10px;border:1px solid var(--trade-line);border-radius:999px;background:var(--trade-bg);color:var(--trade-text);font-weight:600}
 .outside-trade-controls{display:flex;flex-wrap:wrap;gap:6px}
 .outside-trade-controls .btn[aria-pressed=true]{background:var(--trade-bg);color:var(--trade-text);border-color:var(--trade-line)}
-:root[data-theme=dark] .outside-room-card{--trade-text:#b9dcff;--trade-bg:#17344f;--trade-line:#84bfff;border-left-color:var(--trade-line)}
+:root[data-theme=dark] .outside-room-card[data-trade-type]{--trade-text:#b9dcff;--trade-bg:#17344f;--trade-line:#84bfff;border-left-color:var(--trade-line)}
 :root[data-theme=dark] .outside-room-card[data-trade-type=selling]{--trade-text:#bde8c7;--trade-bg:#193b29;--trade-line:#82c795}
 </style></head>
 
@@ -1249,16 +1253,25 @@ window.formatBlacksmithItemList=function(entries){
   }
   try{loadOccupied();}catch(_){get('readyOrdersStatus').textContent='Outside-room occupancy could not be loaded. Reload before changing it.';}
   const outsideOccupancyButtons=new Map();
+  const expandedOutsideRoomsKey='blacksmith-expanded-outside-rooms-v1';
+  let expandedOutsideRooms=new Set();
+  try{expandedOutsideRooms=new Set(JSON.parse(localStorage.getItem(expandedOutsideRoomsKey)||'[]'));}catch(_){}
   function syncOutsideOccupancyControls(){for(const slot of outsidePickupSlots){const button=outsideOccupancyButtons.get(slotKey(slot));if(!button)continue;const active=occupied.has(slotKey(slot));button.textContent=active?'Occupied':'Available';button.setAttribute('aria-pressed',String(active));button.className='btn '+(active?'btn-primary':'btn-secondary');}}
   function createOutsideOccupancyButton(slot){
     const key=slotKey(slot),button=document.createElement('button');button.type='button';button.setAttribute('aria-label',slot.room+slot.vault+' occupied');outsideOccupancyButtons.set(key,button);
     button.addEventListener('click',()=>{
       try{
         loadOccupied();const next=new Set(JSON.parse(localStorage.getItem(occupiedKey)||'[]')),active=!occupied.has(key);
-        if(active)next.add(key);else next.delete(key);
+        if(active){
+          const prefs=JSON.parse(localStorage.getItem(outsidePickupPrefsKey)||'{}');
+          if(Object.hasOwn(prefs.outsidePickupTradeTypes||{},key)){
+            delete prefs.outsidePickupTradeTypes[key];
+            localStorage.setItem(outsidePickupPrefsKey,JSON.stringify(prefs));
+          }
+          next.add(key);
+        }else next.delete(key);
         localStorage.setItem(occupiedKey,JSON.stringify([...next]));loadOccupied();
         render();(outsideOccupancyButtons.get(key)||outsideFilter).focus({preventScroll:true});
-        get('readyOrdersStatus').textContent=slot.room+slot.vault+' marked '+(active?'occupied. It counts as an Outside Order.':'available. Its room card stays in Outside Orders, but it no longer counts as an order.');
       }catch(_){syncOutsideOccupancyControls();get('readyOrdersStatus').textContent='Outside-room occupancy could not be saved. No occupancy change was applied.';}
     });syncOutsideOccupancyControls();return button;
   }
@@ -1271,7 +1284,7 @@ window.formatBlacksmithItemList=function(entries){
     const prefs = JSON.parse(localStorage.getItem(outsidePickupPrefsKey) || '{}');
     outsidePickupPins.clear();
     outsidePickupTradeTypes.clear();
-    for(const slot of outsidePickupSlots){const key=slotKey(slot);outsidePickupTradeTypes.set(key,prefs.outsidePickupTradeTypes?.[key]==='buying'?'buying':'selling');}
+    for(const slot of outsidePickupSlots){const key=slotKey(slot);const type=prefs.outsidePickupTradeTypes?.[key];if(occupied.has(key)&&(type==='buying'||type==='selling'))outsidePickupTradeTypes.set(key,type);}
     for (const [key, pin] of Object.entries(prefs.outsidePickupPins || {})) {
       if (allPickupSlots.some(slot => slotKey(slot) === key) && typeof pin === 'string' && /^[0-9]{4}$/.test(pin)) outsidePickupPins.set(key, pin);
     }
@@ -1289,11 +1302,11 @@ window.formatBlacksmithItemList=function(entries){
   function createOutsideTradeControls(slot){
     const key=slotKey(slot),group=document.createElement('div');group.className='outside-trade-controls';group.setAttribute('role','group');group.setAttribute('aria-label','Buying or selling for vault '+slot.room+slot.vault);
     for(const type of ['buying','selling']){
-      const button=document.createElement('button');button.type='button';button.className='btn btn-secondary';button.textContent=type==='buying'?'Buying':'Selling';button.setAttribute('aria-label',button.textContent+' for vault '+slot.room+slot.vault);button.setAttribute('aria-pressed',String((outsidePickupTradeTypes.get(key)||'selling')===type));outsideTradeButtons.set(key+'|'+type,button);
+      const button=document.createElement('button');button.type='button';button.className='btn btn-secondary';button.textContent=type==='buying'?'Buying':'Selling';button.setAttribute('aria-label',button.textContent+' for vault '+slot.room+slot.vault);button.setAttribute('aria-pressed',String(outsidePickupTradeTypes.get(key)===type));outsideTradeButtons.set(key+'|'+type,button);
       button.addEventListener('click',()=>{
         try{
           const prefs=JSON.parse(localStorage.getItem(outsidePickupPrefsKey)||'{}');
-          if((prefs.outsidePickupTradeTypes?.[key]||'selling')!==type){prefs.outsidePickupTradeTypes={...prefs.outsidePickupTradeTypes,[key]:type};localStorage.setItem(outsidePickupPrefsKey,JSON.stringify(prefs));}
+          if(prefs.outsidePickupTradeTypes?.[key]!==type){prefs.outsidePickupTradeTypes={...prefs.outsidePickupTradeTypes,[key]:type};localStorage.setItem(outsidePickupPrefsKey,JSON.stringify(prefs));}
         }catch(_){get('readyOrdersStatus').textContent='The trade type could not be saved. The room has not been changed.';return;}
         render();(outsideTradeButtons.get(key+'|'+type)||outsideFilter).focus({preventScroll:true});
         get('readyOrdersStatus').textContent=slot.room+slot.vault+' set to '+type+' (we are '+type+').';
@@ -1320,7 +1333,8 @@ window.formatBlacksmithItemList=function(entries){
       const key = slotKey(slot);
       const card = document.createElement('section');
       card.className = 'output outside-room-card';
-      card.dataset.tradeType = outsidePickupTradeTypes.get(key)||'selling';
+      const isOccupied=occupied.has(key), tradeType=outsidePickupTradeTypes.get(key);
+      if(tradeType)card.dataset.tradeType=tradeType;
       const title = document.createElement('h3');
       title.textContent = 'Room ' + slot.room + ' · Vault ' + slot.room + slot.vault;
       const label = document.createElement('label');
@@ -1417,9 +1431,8 @@ window.formatBlacksmithItemList=function(entries){
       preview.setAttribute('aria-label', 'Pickup instructions for vault ' + slot.room + slot.vault);
       const updatePreview = () => {
         preview.value = [
-          outsidePickupTradeTypes.get(key)==='buying'?'We are buying the agreed items from you.':'Your items are ready for pickup.',
-          'Trade: '+(outsidePickupTradeTypes.get(key)==='buying'?'Buying (we are buying)':'Selling (we are selling)'),
-          '',
+          ...(tradeType==='buying'?['We are buying the agreed items from you.','Trade: Buying (we are buying)','']
+            :tradeType==='selling'?['Your items are ready for pickup.','Trade: Selling (we are selling)','']:[]),
           'Server: 5986',
           'Spawn: Lemonkis East',
           'Shop coordinates: 18.9 - 89.8',
@@ -1474,9 +1487,39 @@ window.formatBlacksmithItemList=function(entries){
           get('readyOrdersStatus').textContent = 'The new PIN could not be saved. The displayed PIN has not been changed.';
         }
       });
-      actions.append(createOutsideOccupancyButton(slot), createOutsideTradeControls(slot), edit, refreshPin, copy);
-      const outsideLabel=document.createElement('p');outsideLabel.className='note';const tradeBadge=document.createElement('span');tradeBadge.className='outside-trade-badge';tradeBadge.textContent=outsidePickupTradeTypes.get(key)==='buying'?'Buying':'Selling';outsideLabel.append(tradeBadge,document.createTextNode(occupied.has(key)?' · Outside order · Occupied':' · Outside room · Available'));
-      card.append(title, outsideLabel, preview, actions);
+      if(isOccupied)actions.append(createOutsideTradeControls(slot));
+      actions.append(edit,refreshPin,copy);
+      const summary=document.createElement('div'),details=document.createElement('div');
+      summary.className='outside-room-summary';
+      details.id='outside-room-details-'+slot.room+slot.vault;
+      const toggle=document.createElement('button');
+      toggle.type='button';
+      toggle.className='btn btn-secondary';
+      toggle.setAttribute('aria-controls',details.id);
+      function updateExpanded(){
+        const expanded=expandedOutsideRooms.has(key);
+        details.hidden=!expanded;
+        toggle.textContent=expanded?'Minimize':'Expand';
+        toggle.setAttribute('aria-label',toggle.textContent+' vault '+slot.room+slot.vault);
+        toggle.setAttribute('aria-expanded',String(expanded));
+      }
+      toggle.addEventListener('click',()=>{
+        if(expandedOutsideRooms.has(key))expandedOutsideRooms.delete(key);
+        else expandedOutsideRooms.add(key);
+        try{localStorage.setItem(expandedOutsideRoomsKey,JSON.stringify([...expandedOutsideRooms]));}catch(_){}
+        updateExpanded();
+      });
+      updateExpanded();
+      summary.append(createOutsideOccupancyButton(slot));
+      if(tradeType){
+        const badge=document.createElement('span');
+        badge.className='outside-trade-badge';
+        badge.textContent=tradeType==='buying'?'Buying':'Selling';
+        summary.append(badge);
+      }
+      summary.append(toggle);
+      details.append(preview,actions);
+      card.append(title,summary,details);
       cards.append(card);
     }
   }

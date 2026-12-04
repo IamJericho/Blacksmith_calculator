@@ -2,6 +2,10 @@
 
 Dated, readable records for ChatGPT, Codex and the owner. This log begins with November 7, 2026; earlier repository commits remain the source for older changes. Current source may supersede a dated snapshot.
 
+## December 4, 2026 — outside room occupancy controls
+
+Outside rooms change occupancy without a confirmation message. Choose Buying or Selling after marking a room occupied. Cards start minimized with vault, occupancy, and trade status visible. Pending publication. [Update details](docs/updates/2026-12-04-outside-rooms.md)
+
 ## December 3, 2026 — outside buying and selling rooms
 
 Room C now includes C13 and C14. Each outside-room card has Buying/Selling controls, a text badge and matching blue/green accents. The mode saves per room and is included in copied instructions. [Update details](docs/updates/2026-12-03-outside-trades.md)
