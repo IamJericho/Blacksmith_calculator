@@ -5,3 +5,7 @@ Open an Order History card and choose **Edit customer** to enter a Discord user 
 Use the Discord ID filter to find missing IDs or IDs repeated across orders. Repeated IDs can include legitimate repeat customers. When a missing ID is added, exact copies with the same customer, items, and recorded timestamp receive the ID too. Orders already linked to an ID and orders without a matching timestamp are left alone.
 
 Publication is pending.
+
+## Dark-mode dropdown
+
+Order-page dropdowns now show a single arrow in dark mode. Forced-colors mode uses the native control. Publication is pending.
