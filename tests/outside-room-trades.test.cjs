@@ -8,12 +8,15 @@ const firstCard=f.nodes.readyOrderCards.children[0],details=firstCard.children[2
 assert.equal(details.hidden,true);
 assert.equal(firstCard.children[1].children.at(-2).textContent,'Refresh PIN');
 assert.ok(!details.children[1].children.some(button=>button.textContent==='Refresh PIN'));
+firstCard.children[1].children.at(-2).events.click();
+assert.equal(f.nodes.readyOrdersStatus.textContent,'');
+assert.match(firstCard.children[0].textContent,/PIN: 1000/);
 assert.equal(toggleDetails.attrs['aria-expanded'],'false');
 assert.equal(toggleDetails.attrs['aria-controls'],details.id);
 toggleDetails.events.click();
 assert.equal(details.hidden,false);
 assert.equal(toggleDetails.attrs['aria-expanded'],'true');
-const buy=vm.runInContext("outsideTradeButtons.get('C|11|buying')",f.ctx);buy.events.click();let saved=JSON.parse(store.get(prefs));assert.equal(saved.outsidePickupTradeTypes['C|11'],'buying');assert.equal(saved.outsidePickupPins['C|11'],originalPins['C|11']);assert.equal(saved.outsidePickupPins['C|12'],originalPins['C|12']);assert.equal(saved.unrelated,true);assert.deepEqual(JSON.parse(store.get(occupancy)),['C|11']);
+const buy=vm.runInContext("outsideTradeButtons.get('C|11|buying')",f.ctx);buy.events.click();let saved=JSON.parse(store.get(prefs));assert.equal(saved.outsidePickupTradeTypes['C|11'],'buying');assert.equal(saved.outsidePickupPins['C|11'],'1000');assert.equal(saved.outsidePickupPins['C|12'],originalPins['C|12']);assert.equal(saved.unrelated,true);assert.deepEqual(JSON.parse(store.get(occupancy)),['C|11']);
 const card=f.nodes.readyOrderCards.children[0];assert.equal(card.dataset.tradeType,'buying');assert.match(card.children[2].children[0].value,/^I have set up a Vault and Dedi for you, the details are below\./);assert.doesNotMatch(card.children[2].children[0].value,/Trade: Buying/);assert.equal(vm.runInContext("outsideTradeButtons.get('C|11|buying').attrs['aria-pressed']",f.ctx),'true');assert.equal(vm.runInContext("outsideTradeButtons.get('C|11|selling')",f.ctx),undefined);assert.equal(vm.runInContext("outsideTradeButtons.get('C|11|buying').focused",f.ctx),true);
 const reload=boot();vm.runInContext('renderOutsidePickups("");',reload.ctx);assert.equal(reload.nodes.readyOrderCards.children[0].dataset.tradeType,'buying');assert.equal(reload.nodes.readyOrderCards.children.length,4);
 assert.equal(reload.nodes.readyOrderCards.children[0].children[2].hidden,false);
@@ -42,14 +45,18 @@ assert.equal(f2f.checked,false);
 f2f.checked=true;
 f2f.events.change();
 assert.match(cards()[2].children[2].children[0].value,/Dedi PIN:/);
-assert.match(cards()[2].children[2].children[0].value,/until payment is received/);
+const f2fMessage=[
+  'The vault won’t have a PIN until payment is received. You’re welcome to pay in advance using the dedi PIN. Once I verify payment, I’ll set the vault PIN and send it to you so you can collect your items. Otherwise, we’ll arrange a face-to-face trade.',
+  '## Message me before you transfer to ensure I am online',
+  'Your feedback would be greatly appreciated. Please leave a review at https://discord.com/channels/928159194929045584/983967467657367582, and I would be happy to leave feedback for you as well. Thank you for your business!'
+].join('\n\n');
+assert.ok(cards()[2].children[2].children[0].value.endsWith(f2fMessage));
 assert.equal(tradeButton('13','selling').attrs['aria-pressed'],'true');
 assert.equal(tradeButton('13','buying'),undefined);
 tradeButton('13','selling').events.click();
 assert.equal(tradeButton('13','selling'),undefined);
 assert.equal(tradeButton('13','buying').attrs['aria-pressed'],'true');
-assert.match(cards()[2].children[2].children[0].value,/arrange a time to trade face to face/);
-assert.doesNotMatch(cards()[2].children[2].children[0].value,/until payment is received/);
+assert.ok(cards()[2].children[2].children[0].value.endsWith(f2fMessage));
 reload.nodes.readyOrdersStatus.textContent='';
 toggle('13');
 assert.equal(reload.nodes.readyOrdersStatus.textContent,'');

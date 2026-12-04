@@ -4,6 +4,6 @@ Marking an outside room occupied or available updates the card without a success
 
 Outside-room cards start minimized. The vault, occupancy control, and selected trade type remain visible. Buying and Selling appear in the compact view as soon as a room is occupied. The selected button indicates the trade type. Tap it to switch. Marking the room available clears the trade selection. Refresh PIN is available on the compact card. Expand a card for pickup instructions and edit and copy controls. Expanded cards are remembered in this browser.
 
-Outside-room pickup messages use the Vault and Dedi introduction. Expanded occupied rooms offer a face-to-face option. It labels the PIN as a Dedi PIN and adds instructions for the selected trade type. Marking a room available clears the face-to-face preference.
+Outside-room pickup messages use the Vault and Dedi introduction. Expanded occupied rooms offer a face-to-face option. It labels the PIN as a Dedi PIN and adds the face-to-face payment instructions and Discord review link. Refreshing a PIN updates the card without a success message. Marking a room available clears the face-to-face preference.
 
 Publication is pending.
