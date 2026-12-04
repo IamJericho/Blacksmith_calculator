@@ -8,8 +8,63 @@
  const key=name=>{const value=String(name||'').trim(),id=value.match(/<@!?(\d+)>/);return id?'discord:'+id[1]:value.toLowerCase().replace(/^@/,'');};
  function remembered(name){const target=key(name);if(!target||['unassigned order','your name'].includes(target))return '';return [...(read(PREF).orderHistory||[]),...read(ACTIVE)].filter(o=>key(o.name)===target&&o.orderName?.trim()).sort((a,b)=>(Date.parse(b.editedAt||b.createdAt||b.completedAt)||0)-(Date.parse(a.editedAt||a.createdAt||a.completedAt)||0))[0]?.orderName||'';}
  function updated(message){window.dispatchEvent(new Event('blacksmith-order-management-updated'));window.blacksmithNotify(message);}
- function saveName(order,trigger){const {d,form,error,close}=dialog('Edit saved name',trigger);create('p',order.name,form);const name=field(form,'Saved name (optional)');name.maxLength=120;name.value=order.orderName||'';actions(form,close,'Save name');form.addEventListener('submit',e=>{e.preventDefault();try{const prefs=read(PREF),current=(prefs.orderHistory||[]).find(o=>o.id===order.id);if(!current)throw Error('This order is no longer in history. Refresh and try again.');if((current.orderName||'')!==(order.orderName||''))throw Error('The name changed on another screen. Close and reopen this window.');current.orderName=name.value.trim();current.editedAt=new Date().toISOString();localStorage.setItem(PREF,JSON.stringify(prefs));close();updated('Saved name updated in Order History.');}catch(ex){error.textContent=ex.message;}});d.showModal();name.focus();}
- window.setupBlacksmithHistoryActions=(card,order)=>{const button=create('button','Edit name',card);button.type='button';button.className='btn btn-secondary';button.setAttribute('aria-label','Edit saved name for '+(order.orderName||order.name));button.addEventListener('click',()=>saveName(order,button));};
+ function saveName(order,trigger){
+  const {d,form,error,close}=dialog('Edit customer',trigger);
+  create('p',order.name,form);
+  const discord=field(form,'Discord user ID or mention (optional)');
+  discord.value=order.name.match(/<@!?(\d+)>/)?.[1]||'';
+  discord.maxLength=25;
+  discord.setAttribute('aria-describedby',error.id);
+  const name=field(form,'Saved name (optional)');
+  name.maxLength=120;
+  name.value=order.orderName||'';
+  actions(form,close,'Save customer');
+  discord.addEventListener('input',()=>{discord.removeAttribute('aria-invalid');error.textContent='';});
+  form.addEventListener('submit',e=>{
+   e.preventDefault();
+   const value=discord.value.trim();
+   const id=value.match(/^(\d{17,20})$/)?.[1]||value.match(/^<@!?(\d{17,20})>$/)?.[1];
+   if(value&&!id){
+    error.textContent='Enter a Discord user ID or a mention, such as <@123456789012345678>.';
+    discord.setAttribute('aria-invalid','true');
+    discord.focus();
+    return;
+   }
+   try{
+    const prefs=read(PREF),current=(prefs.orderHistory||[]).find(o=>o.id===order.id);
+    if(!current)throw Error('This order is no longer in history. Refresh and try again.');
+    if(current.name!==order.name||(current.orderName||'')!==(order.orderName||''))throw Error('The customer changed on another screen. Close and reopen this window.');
+    const customerKey=key(current.name);
+    const copies=id&&customerKey&&!['unassigned order','your name'].includes(customerKey)&&!/<@!?\d+>/.test(current.name)
+     ?(prefs.orderHistory||[]).filter(candidate=>candidate.id!==current.id&&!/<@!?\d+>/.test(candidate.name)&&window.blacksmithHistoryDuplicates.exact(current,candidate))
+     :[];
+    const previousName=current.name;
+    current.orderName=name.value.trim();
+    if(id){
+     if(!current.orderName&&!/<@!?\d+>/.test(previousName)&&!['unassigned order','your name'].includes(key(previousName)))current.orderName=previousName.trim();
+     current.name='<@'+id+'>';
+    }
+    current.editedAt=new Date().toISOString();
+    for(const copy of copies){
+     if(!copy.orderName&&!['unassigned order','your name'].includes(key(copy.name)))copy.orderName=copy.name.trim();
+     copy.name=current.name;
+     copy.editedAt=current.editedAt;
+    }
+    localStorage.setItem(PREF,JSON.stringify(prefs));
+    close();
+    updated(copies.length?'Discord ID also added to '+copies.length+' duplicate '+(copies.length===1?'order.':'orders.'):'Customer updated in Order History.');
+   }catch(ex){error.textContent=ex.message;}
+  });
+  d.showModal();
+  (discord.value?name:discord).focus();
+ }
+ window.setupBlacksmithHistoryActions=(card,order)=>{
+  const button=create('button','Edit customer',card);
+  button.type='button';
+  button.className='btn btn-secondary';
+  button.setAttribute('aria-label','Edit customer for '+(order.orderName||order.name));
+  button.addEventListener('click',()=>saveName(order,button));
+ };
  const button=create('button','Add past order');button.id='addPastOrder';button.type='button';button.className='btn btn-primary';panel.querySelector('p').after(button);
  button.addEventListener('click',()=>{
   const {d,form,error,close}=dialog('Add past order',button);

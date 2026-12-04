@@ -1,0 +1,7 @@
+# December 4, 2026 — edit Discord IDs in Order History
+
+Open an Order History card and choose **Edit customer** to enter a Discord user ID or mention. Saving links the selected order to that Discord identity. When the order only had a text name, that name becomes its saved name if the field is left blank. The order stays in History.
+
+Use the Discord ID filter to find missing IDs or IDs repeated across orders. Repeated IDs can include legitimate repeat customers. When a missing ID is added, exact copies with the same customer, items, and recorded timestamp receive the ID too. Orders already linked to an ID and orders without a matching timestamp are left alone.
+
+Publication is pending.

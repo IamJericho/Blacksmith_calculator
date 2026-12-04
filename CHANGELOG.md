@@ -2,6 +2,10 @@
 
 Dated, readable records for ChatGPT, Codex and the owner. This log begins with November 7, 2026; earlier repository commits remain the source for older changes. Current source may supersede a dated snapshot.
 
+## December 4, 2026 — edit Discord IDs in Order History
+
+Edit customer on a historical order to add a Discord user ID or mention. Filter for missing or repeated Discord IDs. Adding an ID also fills exact duplicate orders with missing IDs. Pending publication. [Update details](docs/updates/2026-12-04-history-customer.md)
+
 ## December 4, 2026 — outside room occupancy controls
 
 Outside rooms change occupancy without a confirmation message. Choose Buying or Selling after marking a room occupied. Cards start minimized with vault, occupancy, and trade status visible. Occupied rooms show trade controls in the compact view, and the selected button indicates the current trade type. Refresh PIN is available in the compact view and updates the card without a success message. Expanded occupied rooms offer face-to-face trade and updated Vault and Dedi messages. Pending publication. [Update details](docs/updates/2026-12-04-outside-rooms.md)
