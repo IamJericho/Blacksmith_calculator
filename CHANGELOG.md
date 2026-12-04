@@ -2,6 +2,10 @@
 
 Dated, readable records for ChatGPT, Codex and the owner. This log begins with November 7, 2026; earlier repository commits remain the source for older changes. Current source may supersede a dated snapshot.
 
+## December 3, 2026 — outside buying and selling rooms
+
+Room C now includes C13 and C14. Each outside-room card has Buying/Selling controls, a text badge and matching blue/green accents. The mode saves per room and is included in copied instructions. [Update details](docs/updates/2026-12-03-outside-trades.md)
+
 ## December 1, 2026 — reduce browser storage used by cloud sync
 
 Cloud comparison data now uses separate browser storage, and older automatic backups are migrated and verified before their localStorage duplicates are removed. Cloud saving also offers a direct device-data download. [Update details](docs/updates/2026-12-01-sync-quota.md)

@@ -1,0 +1,7 @@
+# Outside buying and selling rooms — December 3, 2026
+
+Room C has C11, C12, C13 and C14. All four cards remain visible under Outside Orders; only occupied rooms count toward the tab and appear in All Orders. New rooms start available and remain excluded from regular room assignment. PIN generation, refresh, editing and occupancy behavior are unchanged.
+
+Buying/Selling buttons sit beside each room’s other actions. Blue marks Buying and green marks Selling, with a text badge, selected button state and colored card edge in light and dark themes. These labels describe our side of the transaction. The selected mode persists in the existing cloud-synced shop settings per room. Existing rooms default to Selling until explicitly changed. Buying instructions identify the transaction as our purchase rather than telling the visitor that their items are ready for pickup.
+
+Validation uses fake room settings for four-room visibility, occupied-only counts, mode changes and reload persistence, PIN and occupancy preservation, copied instructions and failed storage. Native buttons have room-specific accessible names, grouped controls, aria-pressed states, focus restoration and live status messages. A local Chrome preview verified light/dark colors, keyboard selection and focus restoration. Badge/selected-button text contrast is at least 7:1 in both themes. Full accessibility conformance and physical iPhone or screen-reader testing are not claimed. Publication pending.
