@@ -8,26 +8,42 @@
  const key=name=>{const value=String(name||'').trim(),id=value.match(/<@!?(\d+)>/);return id?'discord:'+id[1]:value.toLowerCase().replace(/^@/,'');};
  function remembered(name){const target=key(name);if(!target||['unassigned order','your name'].includes(target))return '';return [...(read(PREF).orderHistory||[]),...read(ACTIVE)].filter(o=>key(o.name)===target&&o.orderName?.trim()).sort((a,b)=>(Date.parse(b.editedAt||b.createdAt||b.completedAt)||0)-(Date.parse(a.editedAt||a.createdAt||a.completedAt)||0))[0]?.orderName||'';}
  function updated(message){window.dispatchEvent(new Event('blacksmith-order-management-updated'));window.blacksmithNotify(message);}
+ const discordIdFromName=name=>String(name||'').match(/<@!?(\d+)>/)?.[1];
+ function historyCustomerName(order){
+  const value=(discordIdFromName(order.name)?order.orderName:order.name)||'';
+  const normalized=value.normalize('NFKC').trim().replace(/^#{1,6}\s+/,'').replace(/^@/,'').replace(/\s+/g,' ').toLowerCase();
+  return ['unassigned order','your name'].includes(normalized)?'':normalized;
+ }
  function matchingUnlinkedOrders(order,history){
-  const customer=(/<@!?\d+>/.test(order.name)?order.orderName:order.name)||'';
-  const normalize=value=>value.normalize('NFKC').trim().replace(/^#{1,6}\s+/,'').replace(/^@/,'').replace(/\s+/g,' ').toLowerCase();
-  const target=normalize(customer);
-  if(!target||['unassigned order','your name'].includes(target))return [];
-  return history.filter(candidate=>candidate.id!==order.id
-   &&!/<@!?\d+>/.test(candidate.name)
-   &&normalize(candidate.name)===target);
+  const target=historyCustomerName(order);
+  return target?history.filter(candidate=>candidate.id!==order.id
+   &&!discordIdFromName(candidate.name)&&historyCustomerName(candidate)===target):[];
  }
  function saveName(order,trigger){
   const {d,form,error,close}=dialog('Edit customer',trigger);
   create('p',order.name,form);
   const discord=field(form,'Discord user ID or mention (optional)');
-  discord.value=order.name.match(/<@!?(\d+)>/)?.[1]||'';
+  const existingId=discordIdFromName(order.name);
+  const historyAtOpen=read(PREF).orderHistory||[];
+  const customerAtOpen=historyCustomerName(order);
+  const knownIds=new Set(customerAtOpen?historyAtOpen
+   .filter(candidate=>historyCustomerName(candidate)===customerAtOpen)
+   .map(candidate=>discordIdFromName(candidate.name))
+   .filter(id=>id&&/^\d{17,20}$/.test(id)):[]);
+  const suggestedId=knownIds.size===1?[...knownIds][0]:'';
+  discord.value=existingId||suggestedId;
+  if(!existingId){
+   const hint=knownIds.size>1?'Multiple Discord IDs use this name in Order History. Paste the correct ID or mention.'
+    :suggestedId?'This ID was found on another order with the same name. Verify it before saving.'
+    :'No Discord ID was found for this name. Paste the numeric user ID or a Discord mention to link orders.';
+   create('p',hint,form).className='note';
+  }
   discord.maxLength=25;
   discord.setAttribute('aria-describedby',error.id);
   const name=field(form,'Saved name (optional)');
   name.maxLength=120;
   name.value=order.orderName||'';
-  const matches=matchingUnlinkedOrders(order,read(PREF).orderHistory||[]);
+  const matches=matchingUnlinkedOrders(order,historyAtOpen);
   const applyToMatches=field(form,'Also link '+matches.length+' other '+(matches.length===1?'order':'orders')+' with this customer name','checkbox');
   applyToMatches.parentElement.hidden=!matches.length;
   applyToMatches.className='';
@@ -38,7 +54,7 @@
    e.preventDefault();
    const value=discord.value.trim();
    const id=value.match(/^(\d{17,20})$/)?.[1]||value.match(/^<@!?(\d{17,20})>$/)?.[1];
-   if(value&&!id){
+   if(!id&&(applyToMatches.checked||value&&value!==existingId)){
     error.textContent='Enter a Discord user ID or a mention, such as <@123456789012345678>.';
     discord.setAttribute('aria-invalid','true');
     discord.focus();
@@ -76,7 +92,7 @@
    }catch(ex){error.textContent=ex.message;}
   });
   d.showModal();
-  (discord.value?name:discord).focus();
+  (existingId?name:discord).focus();
  }
  window.setupBlacksmithHistoryActions=(card,order)=>{
   const button=create('button','Edit customer',card);

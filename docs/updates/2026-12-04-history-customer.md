@@ -13,3 +13,7 @@ Order-page dropdowns now show a single arrow in dark mode. Forced-colors mode us
 ## Link orders by name
 
 In Edit customer, select the option to link other orders with the same customer name after verifying they belong to that Discord user. This is also available on linked orders with a saved name. The option applies to records that still lack a Discord ID. Publication is pending.
+
+## Reuse an ID from Order History
+
+Edit customer suggests a Discord ID when exactly one known ID has the same customer name. Verify the suggestion before saving. If there is no match or multiple IDs match, enter the correct ID or mention. Linking other orders requires an ID. Publication is pending.
