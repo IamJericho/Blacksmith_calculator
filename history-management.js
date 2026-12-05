@@ -9,15 +9,21 @@
  function remembered(name){const target=key(name);if(!target||['unassigned order','your name'].includes(target))return '';return [...(read(PREF).orderHistory||[]),...read(ACTIVE)].filter(o=>key(o.name)===target&&o.orderName?.trim()).sort((a,b)=>(Date.parse(b.editedAt||b.createdAt||b.completedAt)||0)-(Date.parse(a.editedAt||a.createdAt||a.completedAt)||0))[0]?.orderName||'';}
  function updated(message){window.dispatchEvent(new Event('blacksmith-order-management-updated'));window.blacksmithNotify(message);}
  const discordIdFromName=name=>String(name||'').match(/<@!?(\d+)>/)?.[1];
- function historyCustomerName(order){
-  const value=(discordIdFromName(order.name)?order.orderName:order.name)||'';
-  const normalized=value.normalize('NFKC').trim().replace(/^#{1,6}\s+/,'').replace(/^@/,'').replace(/\s+/g,' ').toLowerCase();
-  return ['unassigned order','your name'].includes(normalized)?'':normalized;
+ function normalizeHistoryName(value){
+  const name=String(value||'').normalize('NFKC').trim().replace(/^#{1,6}\s+/,'').replace(/^@/,'').replace(/\s+/g,' ').toLowerCase();
+  return ['unassigned order','your name'].includes(name)?'':name;
+ }
+ function historyCustomerNames(order){
+  const values=discordIdFromName(order.name)?[order.orderName]:[order.name,order.orderName];
+  return new Set(values.map(normalizeHistoryName).filter(Boolean));
+ }
+ function sharesCustomerName(order,names){
+  return [...historyCustomerNames(order)].some(name=>names.has(name));
  }
  function matchingUnlinkedOrders(order,history){
-  const target=historyCustomerName(order);
-  return target?history.filter(candidate=>candidate.id!==order.id
-   &&!discordIdFromName(candidate.name)&&historyCustomerName(candidate)===target):[];
+  const names=historyCustomerNames(order);
+  return history.filter(candidate=>candidate.id!==order.id
+   &&!discordIdFromName(candidate.name)&&sharesCustomerName(candidate,names));
  }
  function saveName(order,trigger){
   const {d,form,error,close}=dialog('Edit customer',trigger);
@@ -25,15 +31,16 @@
   const discord=field(form,'Discord user ID or mention (optional)');
   const existingId=discordIdFromName(order.name);
   const historyAtOpen=read(PREF).orderHistory||[];
-  const customerAtOpen=historyCustomerName(order);
-  const knownIds=new Set(customerAtOpen?historyAtOpen
-   .filter(candidate=>historyCustomerName(candidate)===customerAtOpen)
+  const knownOrders=[...historyAtOpen,...read(ACTIVE)];
+  const namesAtOpen=historyCustomerNames(order);
+  const knownIds=new Set(knownOrders
+   .filter(candidate=>sharesCustomerName(candidate,namesAtOpen))
    .map(candidate=>discordIdFromName(candidate.name))
-   .filter(id=>id&&/^\d{17,20}$/.test(id)):[]);
+   .filter(id=>id&&/^\d{17,20}$/.test(id)));
   const suggestedId=knownIds.size===1?[...knownIds][0]:'';
   discord.value=existingId||suggestedId;
   if(!existingId){
-   const hint=knownIds.size>1?'Multiple Discord IDs use this name in Order History. Paste the correct ID or mention.'
+   const hint=knownIds.size>1?'Multiple Discord IDs use this name in Orders or History. Paste the correct ID or mention.'
     :suggestedId?'This ID was found on another order with the same name. Verify it before saving.'
     :'No Discord ID was found for this name. Paste the numeric user ID or a Discord mention to link orders.';
    create('p',hint,form).className='note';
@@ -42,8 +49,19 @@
   discord.setAttribute('aria-describedby',error.id);
   const name=field(form,'Saved name (optional)');
   name.maxLength=120;
-  name.value=order.orderName||'';
-  const matches=matchingUnlinkedOrders(order,historyAtOpen);
+  const knownNames=new Map();
+  if(existingId&&!order.orderName?.trim()){
+   for(const candidate of knownOrders){
+    if(discordIdFromName(candidate.name)!==existingId)continue;
+    const normalized=normalizeHistoryName(candidate.orderName);
+    if(normalized&&!knownNames.has(normalized))knownNames.set(normalized,candidate.orderName.trim());
+   }
+  }
+  const suggestedName=knownNames.size===1?[...knownNames.values()][0]:'';
+  name.value=order.orderName||suggestedName;
+  if(suggestedName)create('p','This saved name was found on another order with the same Discord ID. Verify it before saving.',form).className='note';
+  const matchSource={...order,orderName:order.orderName||suggestedName};
+  const matches=matchingUnlinkedOrders(matchSource,historyAtOpen);
   const applyToMatches=field(form,'Also link '+matches.length+' other '+(matches.length===1?'order':'orders')+' with this customer name','checkbox');
   applyToMatches.parentElement.hidden=!matches.length;
   applyToMatches.className='';
@@ -71,7 +89,7 @@
      :[];
     const matchingIds=new Set(matches.map(candidate=>candidate.id));
     const sameName=id&&applyToMatches.checked
-     ?matchingUnlinkedOrders(current,history).filter(candidate=>matchingIds.has(candidate.id))
+     ?matchingUnlinkedOrders({...current,orderName:current.orderName||suggestedName},history).filter(candidate=>matchingIds.has(candidate.id))
      :[];
     const linked=new Set([...copies,...sameName]);
     const previousName=current.name;

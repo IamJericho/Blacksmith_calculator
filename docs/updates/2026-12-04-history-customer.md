@@ -17,3 +17,7 @@ In Edit customer, select the option to link other orders with the same customer 
 ## Reuse an ID from Order History
 
 Edit customer suggests a Discord ID when exactly one known ID has the same customer name. Verify the suggestion before saving. If there is no match or multiple IDs match, enter the correct ID or mention. Linking other orders requires an ID. Publication is pending.
+
+## Matching in both directions
+
+Edit customer looks at both the original and saved customer names to find a matching ID in Orders or History. An ID-only order can suggest a saved name from another order with that same ID. Suggestions appear when the matching records agree. Verify them before saving. Publication is pending.

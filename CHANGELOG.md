@@ -2,6 +2,10 @@
 
 Dated, readable records for ChatGPT, Codex and the owner. This log begins with November 7, 2026; earlier repository commits remain the source for older changes. Current source may supersede a dated snapshot.
 
+## December 4, 2026 — match customer names and Discord IDs both ways
+
+Edit customer uses both name fields to find a known Discord ID and can suggest a saved name for an ID-only order. Pending publication. [Update details](docs/updates/2026-12-04-history-customer.md#matching-in-both-directions)
+
 ## December 4, 2026 — suggest a known Discord ID
 
 Edit customer suggests an ID from same-name History orders when they agree and requires a valid ID to link other orders. Pending publication. [Update details](docs/updates/2026-12-04-history-customer.md#reuse-an-id-from-order-history)
