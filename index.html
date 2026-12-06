@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" class="auth-locked">
 
-<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-GT0b6VkkHY/11A3bZ7lKEtkcFUOqmABorzb4zmjV9dY=' 'sha256-LPEEP/t2sSs2M1r3bkyEBiQQekMo2VkSdrpaLbHa7Yo=' 'sha256-tspT7QbGYaVEEzUjbekI1N1UlZKaS/6hjhzouCRPFmg=' 'sha256-8xxXphzpL88DVJ/K/BjVu/ovzFJoAFIoOfRo5y9J0lE=' 'sha256-W0NNZ2zBk9JkVLlk3Ja0hVq4QHb1jiv3i2oAO++laGw=' 'sha256-eqIgM4E0U+kPXmqmsVkbN3xwagFDbK/hSr6uZE3oI1I=' 'sha256-pbJuoEMPZFyauxq18xthpg806wqMmYhali4AM5chsVc=' 'sha256-uOzMBj+Ng2OZxkoUIGyBpGNGITE11i7Fqw4hRY1fjBQ=' 'sha256-iz8kqLOiCh7jJs80aVD8NuFpdaJ8dik4lh/phfMzAIw=' 'sha256-KiPKGKqEYLA+6m3jF3NvgbWBh7gUp+8ubrfNDVIU7Es=' 'sha256-w7nEVI9bJL9f+9mYnjtGaHVeB3VXPRPfGelVnPF/y7A='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://blacksmith-sync.h255y626rp.workers.dev; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'"><meta name="referrer" content="no-referrer"><script src="theme.js?v=20261026-site"></script>
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-GT0b6VkkHY/11A3bZ7lKEtkcFUOqmABorzb4zmjV9dY=' 'sha256-LPEEP/t2sSs2M1r3bkyEBiQQekMo2VkSdrpaLbHa7Yo=' 'sha256-tspT7QbGYaVEEzUjbekI1N1UlZKaS/6hjhzouCRPFmg=' 'sha256-8xxXphzpL88DVJ/K/BjVu/ovzFJoAFIoOfRo5y9J0lE=' 'sha256-W0NNZ2zBk9JkVLlk3Ja0hVq4QHb1jiv3i2oAO++laGw=' 'sha256-eqIgM4E0U+kPXmqmsVkbN3xwagFDbK/hSr6uZE3oI1I=' 'sha256-pbJuoEMPZFyauxq18xthpg806wqMmYhali4AM5chsVc=' 'sha256-cTy05R1nIWlfTr6wOHK1BePMbEIz+obNTpxQT0IVoMk=' 'sha256-iz8kqLOiCh7jJs80aVD8NuFpdaJ8dik4lh/phfMzAIw=' 'sha256-KiPKGKqEYLA+6m3jF3NvgbWBh7gUp+8ubrfNDVIU7Es=' 'sha256-w7nEVI9bJL9f+9mYnjtGaHVeB3VXPRPfGelVnPF/y7A='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://blacksmith-sync.h255y626rp.workers.dev; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'"><meta name="referrer" content="no-referrer"><script src="theme.js?v=20261026-site"></script>
 <style>html.auth-locked body{visibility:hidden!important}</style><script src="auth-client.js?v=20261026-public"></script><script src="auth-gate.js?v=20261201-startup-baseline"></script>
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=forge-20261017">
   <meta charset="utf-8">
@@ -111,6 +111,11 @@ pre,h1,h2,h3,p,label{overflow-wrap:anywhere}
 .internal-tools .output.outside-room-card{padding:20px 24px;min-width:0;overflow-wrap:anywhere}
 .outside-room-summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px}
 .outside-room-summary .note{margin:0}
+.outside-message-actions{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:760px){
+  .outside-room-summary{align-items:flex-start}
+  .outside-message-actions{flex-direction:column;align-items:stretch}
+}
 .outside-room-summary .outside-occupancy[aria-pressed=false]{background:#22613a;color:#fff;border:1px solid #22613a}
 .outside-room-summary .outside-occupancy[aria-pressed=true]{background:#a32828;color:#fff;border:1px solid #a32828}
 .outside-room-summary .btn{min-height:44px}
@@ -1440,8 +1445,8 @@ window.formatBlacksmithItemList=function(entries){
       const copy = document.createElement('button');
       copy.type = 'button';
       copy.className = 'btn btn-primary';
-      copy.textContent = 'Copy pickup instructions';
-      copy.setAttribute('aria-label', 'Copy pickup instructions for vault ' + slot.room + slot.vault);
+      copy.textContent = 'Copy message';
+      copy.setAttribute('aria-label', 'Copy message for vault ' + slot.room + slot.vault);
       copy.disabled = !isOccupied || !pin.value;
       const preview = document.createElement('textarea');
       preview.className = 'form-control';
@@ -1486,6 +1491,7 @@ window.formatBlacksmithItemList=function(entries){
           return;
         }
         if (!await window.blacksmithCopy(preview.value, copy, 'Pickup instructions copied!')) {
+          if(details.hidden)toggle.click();
           preview.focus();
           preview.select();
         }
@@ -1509,7 +1515,7 @@ window.formatBlacksmithItemList=function(entries){
           get('readyOrdersStatus').textContent = 'The new PIN could not be saved. The displayed PIN has not been changed.';
         }
       });
-      if(isOccupied)actions.append(edit,copy);
+      if(isOccupied)actions.append(edit);
       const summary=document.createElement('div'),details=document.createElement('div');
       summary.className='outside-room-summary';
       details.id='outside-room-details-'+slot.room+slot.vault;
@@ -1532,7 +1538,12 @@ window.formatBlacksmithItemList=function(entries){
       });
       updateExpanded();
       summary.append(createOutsideOccupancyButton(slot));
-      if(isOccupied)summary.append(createOutsideTradeControls(slot),refreshPin);
+      if(isOccupied){
+        const messageActions=document.createElement('div');
+        messageActions.className='outside-message-actions';
+        messageActions.append(refreshPin,copy);
+        summary.append(createOutsideTradeControls(slot),messageActions);
+      }
       summary.append(toggle);
       details.append(preview,actions);
       if(isOccupied){

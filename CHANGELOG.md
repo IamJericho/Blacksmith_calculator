@@ -4,7 +4,7 @@ Dated, readable records for ChatGPT, Codex and the owner. This log begins with N
 
 ## December 6, 2026 — outside room status and PINs
 
-Available rooms have a green status button. Occupied rooms have a red button and receive a PIN when occupied. Pending publication. [Update details](docs/updates/2026-12-06-outside-room-pins.md)
+Available rooms have a green status button. Occupied rooms have a red button and receive a PIN when occupied. Copy message is available on the compact card, below Refresh PIN on mobile. Pending publication. [Update details](docs/updates/2026-12-06-outside-room-pins.md)
 
 ## December 4, 2026 — match customer names and Discord IDs both ways
 
