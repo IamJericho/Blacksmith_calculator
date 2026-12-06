@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" class="auth-locked">
 
-<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-GT0b6VkkHY/11A3bZ7lKEtkcFUOqmABorzb4zmjV9dY=' 'sha256-LPEEP/t2sSs2M1r3bkyEBiQQekMo2VkSdrpaLbHa7Yo=' 'sha256-tspT7QbGYaVEEzUjbekI1N1UlZKaS/6hjhzouCRPFmg=' 'sha256-8xxXphzpL88DVJ/K/BjVu/ovzFJoAFIoOfRo5y9J0lE=' 'sha256-W0NNZ2zBk9JkVLlk3Ja0hVq4QHb1jiv3i2oAO++laGw=' 'sha256-eqIgM4E0U+kPXmqmsVkbN3xwagFDbK/hSr6uZE3oI1I=' 'sha256-pbJuoEMPZFyauxq18xthpg806wqMmYhali4AM5chsVc=' 'sha256-5xCkYcMfpIlXbbEgymJTTis1BmcKz6bnkEZ1e520vEs=' 'sha256-iz8kqLOiCh7jJs80aVD8NuFpdaJ8dik4lh/phfMzAIw=' 'sha256-KiPKGKqEYLA+6m3jF3NvgbWBh7gUp+8ubrfNDVIU7Es=' 'sha256-w7nEVI9bJL9f+9mYnjtGaHVeB3VXPRPfGelVnPF/y7A='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://blacksmith-sync.h255y626rp.workers.dev; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'"><meta name="referrer" content="no-referrer"><script src="theme.js?v=20261026-site"></script>
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-GT0b6VkkHY/11A3bZ7lKEtkcFUOqmABorzb4zmjV9dY=' 'sha256-LPEEP/t2sSs2M1r3bkyEBiQQekMo2VkSdrpaLbHa7Yo=' 'sha256-tspT7QbGYaVEEzUjbekI1N1UlZKaS/6hjhzouCRPFmg=' 'sha256-8xxXphzpL88DVJ/K/BjVu/ovzFJoAFIoOfRo5y9J0lE=' 'sha256-W0NNZ2zBk9JkVLlk3Ja0hVq4QHb1jiv3i2oAO++laGw=' 'sha256-eqIgM4E0U+kPXmqmsVkbN3xwagFDbK/hSr6uZE3oI1I=' 'sha256-pbJuoEMPZFyauxq18xthpg806wqMmYhali4AM5chsVc=' 'sha256-uOzMBj+Ng2OZxkoUIGyBpGNGITE11i7Fqw4hRY1fjBQ=' 'sha256-iz8kqLOiCh7jJs80aVD8NuFpdaJ8dik4lh/phfMzAIw=' 'sha256-KiPKGKqEYLA+6m3jF3NvgbWBh7gUp+8ubrfNDVIU7Es=' 'sha256-w7nEVI9bJL9f+9mYnjtGaHVeB3VXPRPfGelVnPF/y7A='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://blacksmith-sync.h255y626rp.workers.dev; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'"><meta name="referrer" content="no-referrer"><script src="theme.js?v=20261026-site"></script>
 <style>html.auth-locked body{visibility:hidden!important}</style><script src="auth-client.js?v=20261026-public"></script><script src="auth-gate.js?v=20261201-startup-baseline"></script>
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=forge-20261017">
   <meta charset="utf-8">
@@ -111,6 +111,8 @@ pre,h1,h2,h3,p,label{overflow-wrap:anywhere}
 .internal-tools .output.outside-room-card{padding:20px 24px;min-width:0;overflow-wrap:anywhere}
 .outside-room-summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px}
 .outside-room-summary .note{margin:0}
+.outside-room-summary .outside-occupancy[aria-pressed=false]{background:#22613a;color:#fff;border:1px solid #22613a}
+.outside-room-summary .outside-occupancy[aria-pressed=true]{background:#a32828;color:#fff;border:1px solid #a32828}
 .outside-room-summary .btn{min-height:44px}
 .outside-trade-controls{display:flex;flex-wrap:wrap;gap:6px}
 .outside-trade-controls .btn[aria-pressed=true]{background:var(--trade-bg);color:var(--trade-text);border-color:var(--trade-line)}
@@ -1257,16 +1259,19 @@ window.formatBlacksmithItemList=function(entries){
   const expandedOutsideRoomsKey='blacksmith-expanded-outside-rooms-v1';
   let expandedOutsideRooms=new Set();
   try{expandedOutsideRooms=new Set(JSON.parse(localStorage.getItem(expandedOutsideRoomsKey)||'[]'));}catch(_){}
-  function syncOutsideOccupancyControls(){for(const slot of outsidePickupSlots){const button=outsideOccupancyButtons.get(slotKey(slot));if(!button)continue;const active=occupied.has(slotKey(slot));button.textContent=active?'Occupied':'Available';button.setAttribute('aria-pressed',String(active));button.className='btn '+(active?'btn-primary':'btn-secondary');}}
+  function syncOutsideOccupancyControls(){for(const slot of outsidePickupSlots){const button=outsideOccupancyButtons.get(slotKey(slot));if(!button)continue;const active=occupied.has(slotKey(slot));button.textContent=active?'Occupied':'Available';button.setAttribute('aria-label',button.textContent+' · Vault '+slot.room+slot.vault);button.setAttribute('aria-pressed',String(active));button.className='btn outside-occupancy';}}
   function createOutsideOccupancyButton(slot){
-    const key=slotKey(slot),button=document.createElement('button');button.type='button';button.setAttribute('aria-label',slot.room+slot.vault+' occupied');outsideOccupancyButtons.set(key,button);
+    const key=slotKey(slot),button=document.createElement('button');button.type='button';outsideOccupancyButtons.set(key,button);
     button.addEventListener('click',()=>{
       try{
         loadOccupied();const next=new Set(JSON.parse(localStorage.getItem(occupiedKey)||'[]')),active=!occupied.has(key);
         const rawPrefs=localStorage.getItem(outsidePickupPrefsKey)||'{}';
         const prefs=JSON.parse(rawPrefs);
-        const hadOutsideOptions=Object.hasOwn(prefs.outsidePickupTradeTypes||{},key)||Object.hasOwn(prefs.outsidePickupFaceToFace||{},key);
-        if(hadOutsideOptions){
+        const pins={...prefs.outsidePickupPins};
+        const prefsChanged=active||Object.hasOwn(pins,key)||Object.hasOwn(prefs.outsidePickupTradeTypes||{},key)||Object.hasOwn(prefs.outsidePickupFaceToFace||{},key);
+        if(prefsChanged){
+          if(active)pins[key]=newOutsidePickupPin(pins[key]);else delete pins[key];
+          prefs.outsidePickupPins=pins;
           if(prefs.outsidePickupTradeTypes)delete prefs.outsidePickupTradeTypes[key];
           if(prefs.outsidePickupFaceToFace)delete prefs.outsidePickupFaceToFace[key];
           localStorage.setItem(outsidePickupPrefsKey,JSON.stringify(prefs));
@@ -1274,7 +1279,7 @@ window.formatBlacksmithItemList=function(entries){
         if(active)next.add(key);else next.delete(key);
         try{localStorage.setItem(occupiedKey,JSON.stringify([...next]));}
         catch(error){
-          if(hadOutsideOptions)localStorage.setItem(outsidePickupPrefsKey,rawPrefs);
+          if(prefsChanged)localStorage.setItem(outsidePickupPrefsKey,rawPrefs);
           throw error;
         }
         loadOccupied();
@@ -1298,6 +1303,12 @@ window.formatBlacksmithItemList=function(entries){
     for (const [key, pin] of Object.entries(prefs.outsidePickupPins || {})) {
       if (allPickupSlots.some(slot => slotKey(slot) === key) && typeof pin === 'string' && /^[0-9]{4}$/.test(pin)) outsidePickupPins.set(key, pin);
     }
+  }
+  function newOutsidePickupPin(previous){
+    const random=new Uint32Array(1);
+    crypto.getRandomValues(random);
+    const pin=1000+random[0]%9000;
+    return String(String(pin)===previous?1000+(pin-999)%9000:pin);
   }
   function saveOutsidePickupPin(key, pin) {
     const prefs = JSON.parse(localStorage.getItem(outsidePickupPrefsKey) || '{}');
@@ -1358,18 +1369,13 @@ window.formatBlacksmithItemList=function(entries){
       pin.maxLength = 4;
       pin.pattern = '[0-9]{4}';
       pin.addEventListener('input', () => pin.setCustomValidity(''));
-      if (!outsidePickupPins.has(key)) {
-        const random = new Uint32Array(1);
-        crypto.getRandomValues(random);
-        try { saveOutsidePickupPin(key, String(1000 + random[0] % 9000)); }
-        catch (_) {
-          get('readyOrdersStatus').textContent = 'The outside-order PIN could not be saved. Pickup instructions are unavailable until storage is working.';
-          continue;
-        }
+      if(isOccupied&&!outsidePickupPins.has(key)){
+        try{saveOutsidePickupPin(key,newOutsidePickupPin());}
+        catch(_){get('readyOrdersStatus').textContent='The outside-order PIN could not be saved. Pickup instructions are unavailable until storage is working.';}
       }
-      pin.value = outsidePickupPins.get(key);
+      pin.value=isOccupied?outsidePickupPins.get(key)||'':'';
       label.append(pin);
-      title.textContent += ' · PIN: ' + pin.value;
+      if(pin.value)title.textContent+=' · PIN: '+pin.value;
       const edit = document.createElement('button');
       edit.type = 'button';
       edit.className = 'btn btn-secondary';
@@ -1417,6 +1423,7 @@ window.formatBlacksmithItemList=function(entries){
             return;
           }
           title.textContent = 'Room ' + slot.room + ' · Vault ' + slot.room + slot.vault + ' · PIN: ' + pin.value;
+          copy.disabled=false;
           updatePreview();
           dialog.close();
         });
@@ -1435,7 +1442,7 @@ window.formatBlacksmithItemList=function(entries){
       copy.className = 'btn btn-primary';
       copy.textContent = 'Copy pickup instructions';
       copy.setAttribute('aria-label', 'Copy pickup instructions for vault ' + slot.room + slot.vault);
-      copy.disabled = !occupied.has(key);
+      copy.disabled = !isOccupied || !pin.value;
       const preview = document.createElement('textarea');
       preview.className = 'form-control';
       preview.readOnly = true;
@@ -1493,11 +1500,8 @@ window.formatBlacksmithItemList=function(entries){
       refreshPin.addEventListener('click', () => {
         try {
           loadOutsidePickupPins();
-          const random = new Uint32Array(1);
-          crypto.getRandomValues(random);
-          let next = 1000 + random[0] % 9000;
-          if (String(next) === outsidePickupPins.get(key)) next = 1000 + (next - 1000 + 1) % 9000;
-          saveOutsidePickupPin(key, String(next));
+          saveOutsidePickupPin(key,newOutsidePickupPin(outsidePickupPins.get(key)));
+          copy.disabled=false;
           pin.value = outsidePickupPins.get(key);
           title.textContent = 'Room ' + slot.room + ' · Vault ' + slot.room + slot.vault + ' · PIN: ' + pin.value;
           updatePreview();
@@ -1505,7 +1509,7 @@ window.formatBlacksmithItemList=function(entries){
           get('readyOrdersStatus').textContent = 'The new PIN could not be saved. The displayed PIN has not been changed.';
         }
       });
-      actions.append(edit,copy);
+      if(isOccupied)actions.append(edit,copy);
       const summary=document.createElement('div'),details=document.createElement('div');
       summary.className='outside-room-summary';
       details.id='outside-room-details-'+slot.room+slot.vault;
@@ -1528,8 +1532,8 @@ window.formatBlacksmithItemList=function(entries){
       });
       updateExpanded();
       summary.append(createOutsideOccupancyButton(slot));
-      if(isOccupied)summary.append(createOutsideTradeControls(slot));
-      summary.append(refreshPin,toggle);
+      if(isOccupied)summary.append(createOutsideTradeControls(slot),refreshPin);
+      summary.append(toggle);
       details.append(preview,actions);
       if(isOccupied){
         const f2fLabel=document.createElement('label'),f2f=document.createElement('input');

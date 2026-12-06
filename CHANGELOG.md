@@ -2,6 +2,10 @@
 
 Dated, readable records for ChatGPT, Codex and the owner. This log begins with November 7, 2026; earlier repository commits remain the source for older changes. Current source may supersede a dated snapshot.
 
+## December 6, 2026 — outside room status and PINs
+
+Available rooms have a green status button. Occupied rooms have a red button and receive a PIN when occupied. Pending publication. [Update details](docs/updates/2026-12-06-outside-room-pins.md)
+
 ## December 4, 2026 — match customer names and Discord IDs both ways
 
 Edit customer uses both name fields to find a known Discord ID and can suggest a saved name for an ID-only order. Pending publication. [Update details](docs/updates/2026-12-04-history-customer.md#matching-in-both-directions)
