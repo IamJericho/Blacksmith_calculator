@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" class="auth-locked">
 
-<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-GT0b6VkkHY/11A3bZ7lKEtkcFUOqmABorzb4zmjV9dY=' 'sha256-LPEEP/t2sSs2M1r3bkyEBiQQekMo2VkSdrpaLbHa7Yo=' 'sha256-tspT7QbGYaVEEzUjbekI1N1UlZKaS/6hjhzouCRPFmg=' 'sha256-8xxXphzpL88DVJ/K/BjVu/ovzFJoAFIoOfRo5y9J0lE=' 'sha256-W0NNZ2zBk9JkVLlk3Ja0hVq4QHb1jiv3i2oAO++laGw=' 'sha256-eqIgM4E0U+kPXmqmsVkbN3xwagFDbK/hSr6uZE3oI1I=' 'sha256-pbJuoEMPZFyauxq18xthpg806wqMmYhali4AM5chsVc=' 'sha256-8D7NCSzSdEN7Ph0T2OabbGbhA11R3tE6vjpODZIcX7E=' 'sha256-iz8kqLOiCh7jJs80aVD8NuFpdaJ8dik4lh/phfMzAIw=' 'sha256-KiPKGKqEYLA+6m3jF3NvgbWBh7gUp+8ubrfNDVIU7Es=' 'sha256-w7nEVI9bJL9f+9mYnjtGaHVeB3VXPRPfGelVnPF/y7A='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://blacksmith-sync.h255y626rp.workers.dev; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'"><meta name="referrer" content="no-referrer"><script src="theme.js?v=20261026-site"></script>
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-GT0b6VkkHY/11A3bZ7lKEtkcFUOqmABorzb4zmjV9dY=' 'sha256-LPEEP/t2sSs2M1r3bkyEBiQQekMo2VkSdrpaLbHa7Yo=' 'sha256-tspT7QbGYaVEEzUjbekI1N1UlZKaS/6hjhzouCRPFmg=' 'sha256-8xxXphzpL88DVJ/K/BjVu/ovzFJoAFIoOfRo5y9J0lE=' 'sha256-W0NNZ2zBk9JkVLlk3Ja0hVq4QHb1jiv3i2oAO++laGw=' 'sha256-eqIgM4E0U+kPXmqmsVkbN3xwagFDbK/hSr6uZE3oI1I=' 'sha256-pbJuoEMPZFyauxq18xthpg806wqMmYhali4AM5chsVc=' 'sha256-KJPnGa8voEJfLdLydD6JXM/3pu6drrQ0ihv9+7aV9mI=' 'sha256-iz8kqLOiCh7jJs80aVD8NuFpdaJ8dik4lh/phfMzAIw=' 'sha256-KiPKGKqEYLA+6m3jF3NvgbWBh7gUp+8ubrfNDVIU7Es=' 'sha256-w7nEVI9bJL9f+9mYnjtGaHVeB3VXPRPfGelVnPF/y7A='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://blacksmith-sync.h255y626rp.workers.dev; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'"><meta name="referrer" content="no-referrer"><script src="theme.js?v=20261026-site"></script>
 <style>html.auth-locked body{visibility:hidden!important}</style><script src="auth-client.js?v=20261026-public"></script><script src="auth-gate.js?v=20261201-startup-baseline"></script>
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=forge-20261017">
   <meta charset="utf-8">
@@ -1513,9 +1513,13 @@ window.formatBlacksmithItemList=function(entries){
       preview.setAttribute('aria-label', 'Pickup instructions for vault ' + slot.room + slot.vault);
       const updatePreview = () => {
         const faceToFace=outsideFaceToFace.has(key);
+        const introduction=[
+          tradeType?'I have set up a Vault and Dedi for you, the details are below.':'',
+          faceToFace?'This is a face to face trade, or you can do a prepayment and I’ll send you the PIN for the vault once payment is received.':''
+        ].filter(Boolean).join(' ');
         preview.value = [
           ...(tradeType==='selling'?['Your items are ready for pickup.']:[]),
-          ...(tradeType?['I have set up a Vault and Dedi for you, the details are below.','']:[]),
+          ...(introduction?[introduction,'']:[]),
           'Server: 5986',
           'Spawn: Lemonkis East',
           'Shop coordinates: 18.9 - 89.8',

@@ -2,6 +2,10 @@
 
 Dated, readable records for ChatGPT, Codex and the owner. This log begins with November 7, 2026; earlier repository commits remain the source for older changes. Current source may supersede a dated snapshot.
 
+## December 7, 2026 — outside face-to-face message opening
+
+Outside-order face-to-face messages include the prepayment option in the opening paragraph. Pending publication. [Update details](docs/updates/2026-12-07-outside-f2f-intro.md)
+
 ## December 7, 2026 — use offline vaults for Outside Orders
 
 Offline A and B vaults can be designated for Outside Orders from the Offline Locations filter. Pending publication. [Update details](docs/updates/2026-12-07-offline-outside-locations.md)

@@ -59,6 +59,8 @@ assert.equal(f2f.checked,false);
 f2f.checked=true;
 f2f.events.change();
 assert.match(cards()[2].children[2].children[0].value,/Dedi PIN:/);
+const f2fIntro='This is a face to face trade, or you can do a prepayment and I’ll send you the PIN for the vault once payment is received.';
+assert.ok(cards()[2].children[2].children[0].value.startsWith('Your items are ready for pickup.\nI have set up a Vault and Dedi for you, the details are below. '+f2fIntro+'\n\n'));
 const f2fMessage=[
   'The vault won’t have a PIN until payment is received. You’re welcome to pay in advance using the dedi PIN. Once I verify payment, I’ll set the vault PIN and send it to you so you can collect your items. Otherwise, we’ll arrange a face-to-face trade.',
   '## Message me before you transfer to ensure I am online',
@@ -70,6 +72,7 @@ assert.equal(tradeButton('13','buying'),undefined);
 tradeButton('13','selling').events.click();
 assert.equal(tradeButton('13','selling'),undefined);
 assert.equal(tradeButton('13','buying').attrs['aria-pressed'],'true');
+assert.ok(cards()[2].children[2].children[0].value.startsWith('I have set up a Vault and Dedi for you, the details are below. '+f2fIntro+'\n\n'));
 assert.ok(cards()[2].children[2].children[0].value.endsWith(f2fMessage));
 reload.nodes.readyOrdersStatus.textContent='';
 toggle('13');
