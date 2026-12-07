@@ -2,6 +2,10 @@
 
 Dated, readable records for ChatGPT, Codex and the owner. This log begins with November 7, 2026; earlier repository commits remain the source for older changes. Current source may supersede a dated snapshot.
 
+## December 7, 2026 — use offline vaults for Outside Orders
+
+Offline A and B vaults can be designated for Outside Orders from the Offline Locations filter. Pending publication. [Update details](docs/updates/2026-12-07-offline-outside-locations.md)
+
 ## December 6, 2026 — outside room status and PINs
 
 Available rooms have a green status button. Occupied rooms have a red button and receive a PIN when occupied. Copy message is available on the compact card, below Refresh PIN on mobile. Pending publication. [Update details](docs/updates/2026-12-06-outside-room-pins.md)
