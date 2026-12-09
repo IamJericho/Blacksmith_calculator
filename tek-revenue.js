@@ -64,10 +64,8 @@
         if (order.id && seen.has(order.id)) continue;
         if (order.id) seen.add(order.id);
         if (order.paid !== true) continue;
-        const match = String(order.payment || '').trim().match(/^([\d,]+(?:\.\d+)?)\s+Tek(?:\s+Ceilings?)?$/i);
-        if (!match) continue;
-        const amount = Number(match[1].replaceAll(',', ''));
-        if (!Number.isFinite(amount)) continue;
+        const amount = window.blacksmithTekAmount(order.payment);
+        if (amount === null) continue;
 
         const day = window.blacksmithPaymentReportDate(order);
         if (range && (!day || day < range.start || day >= range.end)) continue;

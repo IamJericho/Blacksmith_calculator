@@ -1,7 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const KEY='blacksmith-ready-orders-v1',META='blacksmith-cloud-sync-meta-v1';
 const backup=data=>({format:'blacksmith-data',version:1,savedAt:'2026-12-01',data:{[KEY]:data}});
-async function fixture({fail=false,afterAdd,automatic=false,startupDefaults=false,persistedEdits=false,editDuringFetch=false,staff=false,wrongAccount=false,lateStartup=false,rejectLargeMeta=false,legacySnapshot=false,stateWriteFails=false,storedState=false,corruptRecoveryRead=false,missingState=false}={}){
+async function fixture({fail=false,afterAdd,automatic=false,startupDefaults=false,persistedEdits=false,editDuringFetch=false,staff=false,wrongAccount=false,lateStartup=false,rejectLargeMeta=false,legacySnapshot=false,stateWriteFails=false,storedState=false,corruptRecoveryRead=false,missingState=false,fetchCloud,beforeStateWrite,validateBackup,readOnlyPreview=false}={}){
  let enforceQuota=false;const records=new Map(),states=new Map();
  class Storage{constructor(){this.values=new Map()}getItem(k){return this.values.get(k)??null}setItem(k,v){if(enforceQuota&&rejectLargeMeta&&k===META&&JSON.parse(v).base){const error=Error('The quota has been exceeded.');error.name='QuotaExceededError';throw error;}this.values.set(k,String(v))}removeItem(k){this.values.delete(k)}}
  const localStorage=new Storage(),sessionStorage=new Storage();localStorage.setItem(KEY,JSON.stringify([{id:'local-only'}]));
@@ -9,17 +9,18 @@ async function fixture({fail=false,afterAdd,automatic=false,startupDefaults=fals
  if(startupDefaults)localStorage.setItem('blacksmith-occupied-pickup-locations-v1',JSON.stringify(['C|11']));
  if(persistedEdits)localStorage.setItem(KEY,JSON.stringify([{id:'unsynced-before-boot'}]));
  const nodes=new Map();class Element{constructor(){this.events={};this.children=[];this.dataset={};this.textContent='';this.value='';this.checked=false;this.hidden=false;this.style={}}set innerHTML(v){for(const match of v.matchAll(/id="([^"]+)"/g))nodes.set(match[1],new Element())}append(...v){this.children.push(...v)}prepend(...v){this.children.unshift(...v)}after(){}replaceWith(){}replaceChildren(){this.children=[]}setAttribute(k,v){this[k]=v}querySelector(){return new Element()}addEventListener(k,f){this.events[k]=f}matches(){return false}click(){return this.events.click?.({})}focus(){}}
- nodes.set('dataStoragePanel',new Element());const masthead=new Element();let reloads=0,puts=0;
+ nodes.set('dataStoragePanel',new Element());const masthead=new Element();let reloads=0,puts=0,poll;
  if(missingState)localStorage.setItem(META,JSON.stringify({revision:'old',storage:'indexeddb-v1'}));
  if(storedState){states.set('fake-owner',{account:'fake-owner',revision:'old',base:JSON.stringify({[KEY]:[{id:'local-only'}]})});localStorage.setItem(META,JSON.stringify({revision:'old',storage:'indexeddb-v1'}));}
  if(legacySnapshot)localStorage.setItem('blacksmith-before-auto-sync-v1',JSON.stringify(backup([{id:'legacy-safety'}])));enforceQuota=true;
- const indexedDB={open(){const req={};setImmediate(()=>{if(fail){req.onerror?.();return}req.result={close(){},transaction(name){const target=name==='sync-state'?states:records;const tx={objectStore(){return {add(record){target.set(record.id,structuredClone(record));afterAdd?.(localStorage);setImmediate(()=>tx.oncomplete?.())},put(record){setImmediate(()=>{if(stateWriteFails){tx.onerror?.();return;}target.set(record.account,structuredClone(record));tx.oncomplete?.()})},get(id){const r={};setImmediate(()=>{r.result=target.get(id);if(corruptRecoveryRead&&name==='copies'&&r.result)r.result={...r.result,json:'corrupted'};r.onsuccess?.()});return r},getAll(){const r={};setImmediate(()=>{r.result=[...target.values()];r.onsuccess?.()});return r}}}};return tx}};req.onsuccess?.()});return req}};
- const pageEvents={};const document={readyState:lateStartup?'loading':'complete',getElementById:id=>nodes.get(id),createElement:()=>new Element(),querySelector:()=>masthead,querySelectorAll:()=>[],head:new Element(),documentElement:{classList:{remove(){}}},addEventListener(name,fn){pageEvents[name]=fn},activeElement:null};
+ const indexedDB={open(){const req={};setImmediate(()=>{if(fail){req.onerror?.();return}req.result={close(){},transaction(name){const target=name==='sync-state'?states:records;const tx={objectStore(){return {add(record){target.set(record.id,structuredClone(record));afterAdd?.(localStorage);setImmediate(()=>tx.oncomplete?.())},put(record){setImmediate(()=>{beforeStateWrite?.(localStorage);if(stateWriteFails){tx.onerror?.();return;}target.set(record.account,structuredClone(record));tx.oncomplete?.()})},get(id){const r={};setImmediate(()=>{r.result=target.get(id);if(corruptRecoveryRead&&name==='copies'&&r.result)r.result={...r.result,json:'corrupted'};r.onsuccess?.()});return r},getAll(){const r={};setImmediate(()=>{r.result=[...target.values()];r.onsuccess?.()});return r}}}};return tx}};req.onsuccess?.()});return req}};
+ const pageEvents={};const document={readyState:lateStartup?'loading':'complete',getElementById:id=>nodes.get(id),createElement:()=>new Element(),querySelector:()=>masthead,querySelectorAll:selector=>readOnlyPreview&&selector==='textarea'?[{value:'Sample pickup instructions',defaultValue:'',readOnly:true,matches:()=>false}]:[],head:new Element(),documentElement:{classList:{remove(){}}},addEventListener(name,fn){pageEvents[name]=fn},activeElement:null};
  const location={origin:'https://iamjericho.github.io',href:'https://iamjericho.github.io/Blacksmith_calculator/index.html',reload(){reloads++}};
  const window={blacksmithStaffMode:staff,BAuth:{initialStorage:startupDefaults?{accountId:wrongAccount?'other-account':'fake-owner',data:{[KEY]:persistedEdits?[{id:'unsynced-before-boot'}]:[{id:'local-only'}]}}:null,state:{token:'x'.repeat(40),account:{id:'fake-owner'}},hadLocalData:true,ready:Promise.resolve(),device:'fake'},indexedDB,addEventListener(){}};
- const context={window,document,location,localStorage,sessionStorage,Storage,indexedDB,crypto:require('node:crypto').webcrypto,navigator:{onLine:true},MutationObserver:class{observe(){}},setInterval(){},setTimeout,clearTimeout,AbortController,Blob,URL,Event,console,fetch:async(_,options)=>{if(options.method==='PUT')puts++;if(editDuringFetch)localStorage.setItem(KEY,JSON.stringify([{id:'edited-during-fetch'}]));return {ok:true,status:200,json:async()=>({revision:'new',backup:backup([{id:'cloud-only'}])})}}};
+ window.validateBlacksmithBackup=validateBackup||((value)=>value);
+ const context={window,document,location,localStorage,sessionStorage,Storage,indexedDB,crypto:require('node:crypto').webcrypto,navigator:{onLine:true},MutationObserver:class{observe(){}},setInterval(fn){poll=fn;},setTimeout,clearTimeout,AbortController,Blob,URL,Event,console,fetch:async(_,options)=>{if(options.method==='PUT')puts++;if(fetchCloud)return fetchCloud(options);if(editDuringFetch)localStorage.setItem(KEY,JSON.stringify([{id:'edited-during-fetch'}]));return {ok:true,status:200,json:async()=>({revision:'new',backup:backup([{id:'cloud-only'}])})}}};
  vm.runInNewContext(fs.readFileSync(__dirname+'/../app-sync.js','utf8'),context);if(lateStartup){localStorage.setItem('blacksmith-internal-items-v1',JSON.stringify({craftingOrdersProjectionVersion:1,items:{}}));pageEvents.DOMContentLoaded();}for(let i=0;i<12;i++)await new Promise(setImmediate);
- return {nodes,records,states,localStorage,get reloads(){return reloads},get puts(){return puts},async load(){await nodes.get('loadCloudSync').click();for(let i=0;i<8;i++)await new Promise(setImmediate)}};
+ return {nodes,records,states,localStorage,poll,get reloads(){return reloads},get puts(){return puts},async load(){await nodes.get('loadCloudSync').click();for(let i=0;i<8;i++)await new Promise(setImmediate)}};
 }
 test('failed durable backup blocks replacement and upload',async()=>{const f=await fixture({fail:true});await f.load();assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'local-only'}]);assert.equal(f.reloads,0);assert.equal(f.puts,0);assert.match(f.nodes.get('cloudSyncStatus').textContent,/recovery storage/i)});
 test('manual cloud load retains exact local copy before replacing it',async()=>{const f=await fixture();await f.load();assert.equal(f.reloads,1);assert.equal(f.puts,0);assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'cloud-only'}]);const records=[...f.records.values()];assert.equal(records.length,1);assert.deepEqual(JSON.parse(records[0].json).data[KEY],[{id:'local-only'}]);assert.equal(records[0].account,'fake-owner')});
@@ -52,3 +53,80 @@ test('a new page hydrates its full comparison baseline from IndexedDB',async()=>
 test('legacy recovery copy is not removed if the migrated copy fails verification',async()=>{const f=await fixture({legacySnapshot:true,corruptRecoveryRead:true});assert.equal(f.reloads,0);assert.equal(f.puts,0);assert.ok(f.localStorage.getItem('blacksmith-before-auto-sync-v1'));assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'local-only'}]);assert.match(f.nodes.get('cloudSyncStatus').textContent,/verification failed/);});
 
 test('missing comparison state pauses startup but explicit cloud recovery remains available',async()=>{const f=await fixture({missingState:true,staff:true});assert.equal(f.reloads,0);assert.equal(f.puts,0);assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'local-only'}]);assert.match(f.nodes.get('cloudSyncStatus').textContent,/comparison record is missing/);await f.load();assert.equal(f.reloads,1);assert.equal(f.puts,0);assert.deepEqual(JSON.parse([...f.records.values()][0].json).data[KEY],[{id:'local-only'}]);});
+
+test('network and upstream load failures are distinguishable and preserve local data',async()=>{
+ for(const [fetchCloud,message] of [
+  [async()=>{throw new TypeError('Load failed');},/browser could not reach the cloud sync service/],
+  [async()=>({ok:false,status:502,json:async()=>({error:'Load failed'})}),/Cloud load failed \(HTTP 502\). Load failed/]
+ ]){
+  const f=await fixture({fetchCloud});
+  await f.load();
+  assert.match(f.nodes.get('cloudSyncStatus').textContent,message);
+  assert.match(f.nodes.get('cloudSyncStatus').textContent,/Automatic uploading is paused/);
+  assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'local-only'}]);
+  assert.equal(f.reloads,0);
+  assert.equal(f.puts,0);
+ }
+});
+
+test('automatic sync rechecks a transient service failure and resumes when copies agree',async()=>{
+ let calls=0;
+ const f=await fixture({fetchCloud:async()=>{
+  if(++calls===1)return {ok:false,status:503,json:async()=>({error:'Unavailable'})};
+  return {ok:true,status:200,json:async()=>({revision:'same',backup:backup([{id:'local-only'}])})};
+ }});
+ assert.match(f.nodes.get('cloudSyncStatus').textContent,/HTTP 503/);
+ await f.poll();
+ assert.equal(calls,2);
+ assert.match(f.nodes.get('cloudSyncStatus').textContent,/Cloud connected/);
+ assert.equal(f.puts,0);
+ assert.equal(f.reloads,0);
+});
+
+test('automatic retry still pauses for different local and remote data',async()=>{
+ let calls=0;
+ const f=await fixture({staff:true,storedState:true,fetchCloud:async()=>{
+  if(++calls===1)throw new TypeError('Load failed');
+  return {ok:true,status:200,json:async()=>({revision:'new',backup:backup([{id:'cloud-only'}])})};
+ },afterAdd:storage=>storage.setItem(KEY,JSON.stringify([{id:'new-edit'}]))});
+ f.localStorage.setItem(KEY,JSON.stringify([{id:'local-edit'}]));
+ await f.poll();
+ assert.match(f.nodes.get('cloudSyncStatus').textContent,/Cloud and local data differ/);
+ await f.poll();
+ assert.equal(calls,2);
+ assert.equal(f.puts,0);
+ assert.equal(f.reloads,0);
+ assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'local-edit'}]);
+});
+
+test('failed restore metadata write keeps a newer local edit and pauses future startup',async()=>{
+ const f=await fixture({stateWriteFails:true,beforeStateWrite(storage){
+  storage.setItem(KEY,JSON.stringify([{id:'newer-edit'}]));
+ }});
+ await f.load();
+ assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'newer-edit'}]);
+ assert.equal(JSON.parse(f.localStorage.getItem(META)).storage,'restore-in-progress');
+ assert.equal(f.reloads,0);
+ assert.equal(f.puts,0);
+ assert.match(f.nodes.get('cloudSyncStatus').textContent,/comparison state could not be saved/);
+});
+
+test('malformed cloud orders are rejected before replacing device data',async()=>{
+ const window={};
+ vm.runInNewContext(fs.readFileSync(__dirname+'/../backup-validation.js','utf8'),{window});
+ const f=await fixture({validateBackup:window.validateBlacksmithBackup,fetchCloud:async()=>({
+  ok:true,status:200,json:async()=>({revision:'bad',backup:backup([null])})
+ })});
+ await f.load();
+ assert.match(f.nodes.get('cloudSyncStatus').textContent,/Orders entry 1 is not an order record/);
+ assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'local-only'}]);
+ assert.equal(f.records.size,0);
+ assert.equal(f.reloads,0);
+});
+
+test('read-only pickup previews do not block an automatic cloud update',async()=>{
+ const f=await fixture({automatic:true,readOnlyPreview:true});
+ assert.equal(f.reloads,1);
+ assert.equal(f.puts,0);
+ assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'cloud-only'}]);
+});

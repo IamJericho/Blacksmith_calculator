@@ -6,4 +6,4 @@ Outside-room cards start minimized. The vault, occupancy control, and selected t
 
 Outside-room pickup messages use the Vault and Dedi introduction. Expanded occupied rooms offer a face-to-face option. It labels the PIN as a Dedi PIN and adds the face-to-face payment instructions and Discord review link. Refreshing a PIN updates the card without a success message. Marking a room available clears the face-to-face preference.
 
-Publication is pending.
+Published to GitHub Pages. [Deployment](https://github.com/IamJericho/Blacksmith_calculator/actions/runs/47283689307)

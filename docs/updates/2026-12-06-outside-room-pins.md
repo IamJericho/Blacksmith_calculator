@@ -4,4 +4,4 @@ Outside rooms show a green Available button or a red Occupied button. Available 
 
 Occupied rooms show Copy message on the compact card. On mobile it sits below Refresh PIN.
 
-Publication is pending.
+Published to GitHub Pages. [Deployment](https://github.com/IamJericho/Blacksmith_calculator/actions/runs/47593610249)

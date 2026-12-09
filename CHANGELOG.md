@@ -2,41 +2,49 @@
 
 Dated, readable records for ChatGPT, Codex and the owner. This log begins with November 7, 2026; earlier repository commits remain the source for older changes. Current source may supersede a dated snapshot.
 
+## December 8, 2026 — site audit fixes
+
+Cloud sync ignores read-only previews and protects edits during a failed restore. Cloud and file restores validate order records before replacement. Analytics reports no longer write derived records to shared settings, and imported dates and Tek payments are handled consistently. Active orders and History are updated together when archiving. Recovery copies are listed without loading their contents. Removed unused scripts and reconciled deployment notes. Pending publication. [Update details](docs/updates/2026-12-08-site-audit.md)
+
+## December 8, 2026 — cloud load diagnostics
+
+Cloud saving distinguishes failed browser requests from service errors and shows the HTTP status when available. Automatic sync retries transient reads when the browser is online. Pending publication. [Update details](docs/updates/2026-12-08-cloud-load-diagnostics.md)
+
 ## December 7, 2026 — outside face-to-face message opening
 
-Outside-order face-to-face messages include the prepayment option in the opening paragraph. Pending publication. [Update details](docs/updates/2026-12-07-outside-f2f-intro.md)
+Outside-order face-to-face messages include the prepayment option in the opening paragraph. Published. [Update details](docs/updates/2026-12-07-outside-f2f-intro.md)
 
 ## December 7, 2026 — use offline vaults for Outside Orders
 
-Offline A and B vaults can be designated for Outside Orders from the Offline Locations filter. Pending publication. [Update details](docs/updates/2026-12-07-offline-outside-locations.md)
+Offline A and B vaults can be designated for Outside Orders from the Offline Locations filter. Published. [Update details](docs/updates/2026-12-07-offline-outside-locations.md)
 
 ## December 6, 2026 — outside room status and PINs
 
-Available rooms have a green status button. Occupied rooms have a red button and receive a PIN when occupied. Copy message is available on the compact card, below Refresh PIN on mobile. Pending publication. [Update details](docs/updates/2026-12-06-outside-room-pins.md)
+Available rooms have a green status button. Occupied rooms have a red button and receive a PIN when occupied. Copy message is available on the compact card, below Refresh PIN on mobile. Published. [Update details](docs/updates/2026-12-06-outside-room-pins.md)
 
 ## December 4, 2026 — match customer names and Discord IDs both ways
 
-Edit customer uses both name fields to find a known Discord ID and can suggest a saved name for an ID-only order. Pending publication. [Update details](docs/updates/2026-12-04-history-customer.md#matching-in-both-directions)
+Edit customer uses both name fields to find a known Discord ID and can suggest a saved name for an ID-only order. Published. [Update details](docs/updates/2026-12-04-history-customer.md#matching-in-both-directions)
 
 ## December 4, 2026 — suggest a known Discord ID
 
-Edit customer suggests an ID from same-name History orders when they agree and requires a valid ID to link other orders. Pending publication. [Update details](docs/updates/2026-12-04-history-customer.md#reuse-an-id-from-order-history)
+Edit customer suggests an ID from same-name History orders when they agree and requires a valid ID to link other orders. Published. [Update details](docs/updates/2026-12-04-history-customer.md#reuse-an-id-from-order-history)
 
 ## December 4, 2026 — link earlier orders by customer name
 
-Edit customer can link other orders with the same name and a missing Discord ID, even across different dates. Pending publication. [Update details](docs/updates/2026-12-04-history-customer.md#link-orders-by-name)
+Edit customer can link other orders with the same name and a missing Discord ID, even across different dates. Published. [Update details](docs/updates/2026-12-04-history-customer.md#link-orders-by-name)
 
 ## December 4, 2026 — dark-mode dropdown arrow
 
-The Order History Discord ID dropdown and other order-page selects show one arrow in dark mode. Pending publication. [Update details](docs/updates/2026-12-04-history-customer.md#dark-mode-dropdown)
+The Order History Discord ID dropdown and other order-page selects show one arrow in dark mode. Published. [Update details](docs/updates/2026-12-04-history-customer.md#dark-mode-dropdown)
 
 ## December 4, 2026 — edit Discord IDs in Order History
 
-Edit customer on a historical order to add a Discord user ID or mention. Filter for missing or repeated Discord IDs. Adding an ID also fills exact duplicate orders with missing IDs. Pending publication. [Update details](docs/updates/2026-12-04-history-customer.md)
+Edit customer on a historical order to add a Discord user ID or mention. Filter for missing or repeated Discord IDs. Adding an ID also fills exact duplicate orders with missing IDs. Published. [Update details](docs/updates/2026-12-04-history-customer.md)
 
 ## December 4, 2026 — outside room occupancy controls
 
-Outside rooms change occupancy without a confirmation message. Choose Buying or Selling after marking a room occupied. Cards start minimized with vault, occupancy, and trade status visible. Occupied rooms show trade controls in the compact view, and the selected button indicates the current trade type. Refresh PIN is available in the compact view and updates the card without a success message. Expanded occupied rooms offer face-to-face trade and updated Vault and Dedi messages. Pending publication. [Update details](docs/updates/2026-12-04-outside-rooms.md)
+Outside rooms change occupancy without a confirmation message. Choose Buying or Selling after marking a room occupied. Cards start minimized with vault, occupancy, and trade status visible. Occupied rooms show trade controls in the compact view, and the selected button indicates the current trade type. Refresh PIN is available in the compact view and updates the card without a success message. Expanded occupied rooms offer face-to-face trade and updated Vault and Dedi messages. Published. [Update details](docs/updates/2026-12-04-outside-rooms.md)
 
 ## December 3, 2026 — outside buying and selling rooms
 
@@ -68,13 +76,13 @@ Cloud loads retain and verify a separate browser recovery copy before replacing 
 
 ## November 30, 2026 — Item Analytics category tabs
 
-Item Analytics shows the top 25 overall or within the selected catalog category. Materials and Items now include historical imports using the Tek Revenue date when the crafting date is missing. Pending publication. [Update details](docs/updates/2026-11-30.md)
+Item Analytics shows the top 25 overall or within the selected catalog category. Materials and Items now include historical imports using the Tek Revenue date when the crafting date is missing. Published. [Update details](docs/updates/2026-11-30.md)
 
 ## November 29, 2026 — saved sign-in and pasted orders
 
-If a connection problem interrupts a saved sign-in, the sign-in page offers a retry and checks again when the browser comes online. Pending publication. [Update details](docs/updates/2026-11-29.md)
+If a connection problem interrupts a saved sign-in, the sign-in page offers a retry and checks again when the browser comes online. Published. [Update details](docs/updates/2026-11-29.md)
 
-Paste orders accepts compact Discord orders with comma-separated items and optional customer names. The paste field decodes URL-encoded order messages copied on mobile. Pending publication. [Update details](docs/updates/2026-11-29.md#paste-orders)
+Paste orders accepts compact Discord orders with comma-separated items and optional customer names. The paste field decodes URL-encoded order messages copied on mobile. Published. [Update details](docs/updates/2026-11-29.md#paste-orders)
 
 ## November 24, 2026 — retain outside-order PINs
 

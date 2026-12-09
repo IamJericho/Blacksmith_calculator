@@ -1,7 +1,6 @@
 (function(){
   const panel=document.getElementById('dataStoragePanel');if(!panel)return;
   const keys=['blacksmith-material-inventory-v1','blacksmith-internal-items-v1','blacksmith-ready-orders-v1','blacksmith-occupied-pickup-locations-v1','blacksmith-restock-total-minimums-v2'];
-  window.validateBlacksmithBackup ||= function(backup){if(!backup||backup.format!=='blacksmith-data'||backup.version!==1||!backup.data||Object.keys(backup.data).some(k=>!keys.includes(k)))throw Error('Invalid data backup.');return backup;};
   const endpoint='https://blacksmith-sync.h255y626rp.workers.dev';const metaKey='blacksmith-cloud-sync-meta-v1',tokenKey='blacksmith-cloud-session-v1',rememberedTokenKey='blacksmith-cloud-remembered-v1';
   let token=window.BAuth.state?.token||'',meta={},remote=null,connected=false,paused=false,timer=null,busy=false,applying=false,requestMethod=null,reconnectOnReturn=false;
   try{meta=JSON.parse(localStorage.getItem(metaKey)||'{}');}catch(_){}
@@ -13,7 +12,7 @@
   function rememberConnection(){}
   get('rememberCloudSync').addEventListener('change',()=>{if(token)rememberConnection();else if(!get('rememberCloudSync').checked)localStorage.removeItem(rememberedTokenKey);});
   const badge=document.createElement('a');badge.href='#data-storage';badge.className='cloud-state-badge';badge.textContent='Cloud: Not connected';const header=document.querySelector('.masthead'),slot=header.querySelector('.cloud-status-slot,.mode-tag');if(slot)slot.replaceWith(badge);else header.append(badge);const badgeAnnouncement=document.createElement('span');badgeAnnouncement.className='a11y-status';badgeAnnouncement.setAttribute('role','status');badgeAnnouncement.setAttribute('aria-live','polite');document.querySelector('.masthead').append(badgeAnnouncement);const savedTime=document.createElement('p');savedTime.className='note';status.after(savedTime);
-  function updateBadge(){let state=!navigator.onLine?'Offline':paused?'Needs attention':busy?(requestMethod==='PUT'?'Saving…':'Checking…'):!connected?'Not connected':timer?'Changes pending':'Saved';badge.textContent='Cloud: '+state;badge.dataset.state=state==='Saved'?'saved':['Saving…','Checking…','Changes pending'].includes(state)?'saving':'attention';badge.title='Open cloud sync settings. '+(status.textContent||'');if(badgeAnnouncement.textContent!==badge.textContent)badgeAnnouncement.textContent=badge.textContent;savedTime.textContent=meta.lastSavedAt?'Last successful cloud save from this device: '+new Date(meta.lastSavedAt).toLocaleString(): 'No successful cloud upload recorded on this device yet. Local changes are saved separately in this browser.';}
+  function updateBadge(){let state=!navigator.onLine?'Offline':paused&&!reconnectOnReturn?'Needs attention':busy?(requestMethod==='PUT'?'Saving…':'Checking…'):reconnectOnReturn?'Retrying…':!connected?'Not connected':timer?'Changes pending':'Saved';badge.textContent='Cloud: '+state;badge.dataset.state=state==='Saved'?'saved':['Saving…','Checking…','Retrying…','Changes pending'].includes(state)?'saving':'attention';badge.title='Open cloud sync settings. '+(status.textContent||'');if(badgeAnnouncement.textContent!==badge.textContent)badgeAnnouncement.textContent=badge.textContent;savedTime.textContent=meta.lastSavedAt?'Last successful cloud save from this device: '+new Date(meta.lastSavedAt).toLocaleString(): 'No successful cloud upload recorded on this device yet. Local changes are saved separately in this browser.';}
 
   new MutationObserver(updateBadge).observe(status,{childList:true,characterData:true,subtree:true});window.addEventListener('offline',updateBadge);
 
@@ -40,12 +39,13 @@
   async function prepareSyncStorage({allowMissingState=false}={}){
     const db=await recoveryDB();let saved;
     try{saved=await new Promise((resolve,reject)=>{const read=db.transaction('sync-state','readonly').objectStore('sync-state').get(recoveryAccount);read.onsuccess=()=>resolve(read.result);read.onerror=()=>reject(Error('Could not read cloud comparison storage. Local data is retained.'));});}finally{db.close();}
+    if(meta.storage==='restore-in-progress'&&!allowMissingState)throw Error('A cloud restore was interrupted. Local data is retained; download this device’s data before recovery.');
     if(typeof meta.base==='string')await remember();
     else if(saved&&saved.account===recoveryAccount&&typeof saved.base==='string'){meta={...saved};delete meta.account;}
     else if(meta.storage==='indexeddb-v1'&&!allowMissingState)throw Error('The cloud comparison record is missing. Local data is retained; download this device’s data before recovery.');else meta={};
     const legacy=localStorage.getItem('blacksmith-before-auto-sync-v1');
     if(legacy!==null){
-      let backup;try{backup=window.validateBlacksmithBackup(JSON.parse(legacy));}catch(_){throw Error('An older recovery copy could not be read. It has been retained; download it before freeing storage.');}
+      let backup;try{backup=JSON.parse(legacy);}catch(_){throw Error('An older recovery copy could not be read. It has been retained; download it before freeing storage.');}
       await retainRecovery(backup,'Migrated automatic recovery copy');
       localStorage.removeItem('blacksmith-before-auto-sync-v1');
     }
@@ -55,14 +55,18 @@
   const recoveryAccount=window.BAuth.state?.account?.id;
   function recoveryDB(){return new Promise((resolve,reject)=>{
     if(!recoveryAccount||!window.indexedDB){reject(Error('Recovery storage is unavailable. This device has not been replaced.'));return;}
-    let abandoned=false;const open=indexedDB.open('blacksmith-sync-recovery-v1',2);
-    open.onupgradeneeded=()=>{if(!open.result.objectStoreNames.contains('copies'))open.result.createObjectStore('copies',{keyPath:'id'});if(!open.result.objectStoreNames.contains('sync-state'))open.result.createObjectStore('sync-state',{keyPath:'account'});};
+    let abandoned=false;const open=indexedDB.open('blacksmith-sync-recovery-v1',3);
+    open.onupgradeneeded=()=>{
+      const db=open.result;
+      const copies=db.objectStoreNames.contains('copies')?open.transaction.objectStore('copies'):db.createObjectStore('copies',{keyPath:'id'});
+      if(!copies.indexNames.contains('account-summary'))copies.createIndex('account-summary',['account','createdAt','label','id']);
+      if(!db.objectStoreNames.contains('sync-state'))db.createObjectStore('sync-state',{keyPath:'account'});
+    };
     open.onerror=()=>reject(Error('Could not open recovery storage. This device has not been replaced.'));
     open.onblocked=()=>{abandoned=true;reject(Error('Recovery storage is blocked by another tab. Close other Blacksmith tabs and retry.'));};
     open.onsuccess=()=>{if(abandoned){open.result.close();return;}open.result.onversionchange=()=>open.result.close();resolve(open.result);};
   });}
   async function retainRecovery(backup,label){
-    window.validateBlacksmithBackup(backup);
     const db=await recoveryDB(),id=crypto.randomUUID(),json=JSON.stringify(backup);
     try{
       await new Promise((resolve,reject)=>{const tx=db.transaction('copies','readwrite');tx.objectStore('copies').add({id,account:recoveryAccount,label,createdAt:new Date().toISOString(),json});tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(Error('Recovery backup could not be saved. No replacement was made.'));});
@@ -76,30 +80,145 @@
   const recoveryNote=document.createElement('p');recoveryNote.className='note';recoveryNote.textContent='Copies are kept before cloud data replaces this device. Download one to inspect or restore through Data storage. Clearing browser site data deletes these copies; keep downloaded files separately.';
   const recoveryList=document.createElement('div'),recoveryStatus=document.createElement('p');recoveryStatus.setAttribute('role','status');recoveryStatus.setAttribute('aria-live','polite');
   recoveryBox.append(recoveryTitle,recoveryNote,recoveryList,recoveryStatus);box.append(recoveryBox);
-  recoveryBox.addEventListener('toggle',async()=>{if(!recoveryBox.open)return;recoveryList.replaceChildren();recoveryStatus.textContent='Checking recovery copies…';let db;
-    try{db=await recoveryDB();const records=await new Promise((resolve,reject)=>{const tx=db.transaction('copies','readonly'),read=tx.objectStore('copies').getAll();read.onsuccess=()=>resolve(read.result);read.onerror=()=>reject(Error('Could not read recovery copies.'));});const own=records.filter(r=>r.account===recoveryAccount).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));for(const record of own){const row=document.createElement('p'),button=document.createElement('button');button.type='button';button.className='btn btn-secondary';button.textContent='Download '+new Date(record.createdAt).toLocaleString()+' · '+record.label;button.addEventListener('click',()=>{try{const backup=window.validateBlacksmithBackup(JSON.parse(record.json));backupFile(backup,'recovery');recoveryStatus.textContent='Recovery download started. Check your browser downloads before clearing site data.';}catch(_){recoveryStatus.textContent='This recovery copy could not be read. Other copies have not been changed.';}});row.append(button);recoveryList.append(row);}recoveryStatus.textContent=own.length?own.length+' recovery '+(own.length===1?'copy':'copies')+' available.':'No recovery copies have been stored yet.';
+  recoveryBox.addEventListener('toggle',async()=>{
+    if(!recoveryBox.open)return;
+    recoveryList.replaceChildren();
+    recoveryStatus.textContent='Checking recovery copies…';
+    let db;
+    try{
+      db=await recoveryDB();
+      const records=await new Promise((resolve,reject)=>{
+        const rows=[];
+        const index=db.transaction('copies','readonly').objectStore('copies').index('account-summary');
+        const range=IDBKeyRange.bound([recoveryAccount],[recoveryAccount,[]]);
+        const request=index.openKeyCursor(range,'prev');
+        request.onsuccess=()=>{
+          const cursor=request.result;
+          if(!cursor){resolve(rows);return;}
+          rows.push(cursor.key);
+          cursor.continue();
+        };
+        request.onerror=()=>reject(Error('Could not read recovery copy summaries.'));
+      });
+      for(const [,createdAt,label,id] of records){
+        const row=document.createElement('p'),button=document.createElement('button');
+        button.type='button';button.className='btn btn-secondary';
+        button.textContent='Download '+new Date(createdAt).toLocaleString()+' · '+label;
+        button.addEventListener('click',async()=>{
+          let downloadDB;
+          try{
+            downloadDB=await recoveryDB();
+            const record=await new Promise((resolve,reject)=>{
+              const request=downloadDB.transaction('copies','readonly').objectStore('copies').get(id);
+              request.onsuccess=()=>resolve(request.result);
+              request.onerror=reject;
+            });
+            if(record?.account!==recoveryAccount)throw Error('Recovery copy unavailable.');
+            backupFile(JSON.parse(record.json),'recovery');
+            recoveryStatus.textContent='Recovery download started. Check your browser downloads before clearing site data.';
+          }catch(_){recoveryStatus.textContent='This recovery copy could not be read. Other copies have not been changed.';}
+          finally{downloadDB?.close();}
+        });
+        row.append(button);recoveryList.append(row);
+      }
+      recoveryStatus.textContent=records.length?records.length+' recovery '+(records.length===1?'copy':'copies')+' available.':'No recovery copies have been stored yet.';
     }catch(error){recoveryStatus.textContent=error.message;}finally{db?.close();}
   });
   async function request(method='GET',payload){
     const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),20000);requestMethod=method;reconnectOnReturn=false;updateBadge();
-    try{const response=await fetch(endpoint+'/app/data',{method,signal:controller.signal,cache:'no-store',headers:{Authorization:'Bearer '+(window.BAuth.state?.token||''),'X-Device':window.BAuth.device,...(payload?{'Content-Type':'application/json'}:{})},...(payload?{body:JSON.stringify(payload)}:{})});let data;try{data=await response.json();}catch(error){if(error.name==='AbortError')throw error;throw Error('Sync service returned an unreadable response.');}if(response.ok&&(!data||!Object.hasOwn(data,'revision')||(method==='PUT'&&(typeof data.revision!=='string'||!data.revision.trim()))||(method==='GET'&&!Object.hasOwn(data,'backup'))))throw Error('Cloud returned an incomplete save or load result. Save status is unconfirmed.');if(!response.ok){if(response.status===409){paused=true;connected=false;clearTimeout(timer);timer=null;get('cloudSyncChoices').hidden=true;throw Error('Another device has newer data. Local data is safe. Connect again to compare copies before saving.');}if(data.loginRequired){window.BAuth.clear();window.BAuth.redirect();}if(data.profileRequired)location.replace(new URL('profile.html',location.href).href);throw Error(data.error||'Cloud sync failed.');}return data;}
-    catch(error){if(error.name==='AbortError'||error instanceof TypeError)reconnectOnReturn=true;if(error.name==='AbortError')throw Error('Cloud request timed out after 20 seconds. Save status is unconfirmed; reconnect before retrying.');throw error;}
-    finally{clearTimeout(timeout);requestMethod=null;}
+    const loading=method==='GET';
+    try{
+      let response;
+      try{
+        response=await fetch(endpoint+'/app/data',{method,signal:controller.signal,cache:'no-store',headers:{Authorization:'Bearer '+(window.BAuth.state?.token||''),'X-Device':window.BAuth.device,...(payload?{'Content-Type':'application/json'}:{})},...(payload?{body:JSON.stringify(payload)}:{})});
+      }catch(error){
+        if(error.name==='AbortError')throw error;
+        reconnectOnReturn=loading;
+        throw Error(loading?'The browser could not reach the cloud sync service. Local data is retained.':'The browser lost contact with the cloud sync service. Save status is unconfirmed.');
+      }
+      const transient=loading&&[502,503,504].includes(response.status);
+      let data;
+      try{data=await response.json();}
+      catch(error){
+        if(error.name==='AbortError')throw error;
+        reconnectOnReturn=transient;
+        throw Error('Cloud sync returned an unreadable response (HTTP '+response.status+').');
+      }
+      if(!response.ok){
+        if(response.status===409){paused=true;connected=false;clearTimeout(timer);timer=null;get('cloudSyncChoices').hidden=true;throw Error('Another device has newer data. Local data is safe. Connect again to compare copies before saving.');}
+        if(data?.loginRequired){window.BAuth.clear();window.BAuth.redirect();}
+        if(data?.profileRequired)location.replace(new URL('profile.html',location.href).href);
+        reconnectOnReturn=transient&&!data?.loginRequired&&!data?.profileRequired;
+        const detail=typeof data?.error==='string'&&data.error.trim();
+        throw Error('Cloud '+(loading?'load':'save')+' failed (HTTP '+response.status+').'+(detail?' '+detail:''));
+      }
+      if(!data||!Object.hasOwn(data,'revision')||(!loading&&(typeof data.revision!=='string'||!data.revision.trim()))||(loading&&!Object.hasOwn(data,'backup'))){
+        throw Error(loading?'Cloud returned an incomplete load result. Local data is retained.':'Cloud returned an incomplete save result. Save status is unconfirmed.');
+      }
+      return data;
+    }catch(error){
+      if(error.name==='AbortError'){
+        reconnectOnReturn=loading;
+        throw Error(loading?'Cloud load timed out after 20 seconds. Local data is retained.':'Cloud save timed out after 20 seconds. Save status is unconfirmed; reconnect before retrying.');
+      }
+      throw error;
+    }finally{clearTimeout(timeout);requestMethod=null;}
   }
 
   function summary(backup){const data=backup?.data||{};return `${data['blacksmith-ready-orders-v1']?.length||0} Orders; ${Object.keys(data['blacksmith-material-inventory-v1']||{}).length} inventory entries`;}
   function differenceSummary(){const local=snapshot().data,cloud=remote?.backup?.data||{},labels=['Inventory','Shop settings and history','Orders','Outside-room occupancy','Restock settings'];return keys.filter(key=>canonical(local[key])!==canonical(cloud[key])).map(key=>labels[keys.indexOf(key)]).join(', ');}
   function offer(){paused=true;connected=false;if(window.blacksmithStaffMode){get('cloudSyncChoices').hidden=true;status.textContent='Different sections: '+differenceSummary()+'. Cloud and local data differ. Your local changes are retained. Use Load latest cloud data to keep a recovery copy and recover this device.';return;}get('cloudSyncChoices').hidden=false;get('cloudSyncComparison').textContent='Cloud: '+summary(remote.backup)+'. This device: '+summary(snapshot())+'. Choose which complete copy to keep. A verified recovery copy is kept in this browser before replacement, and a download is started.';get('uploadCloudSync').textContent=remote.backup?'Download cloud safety backup & replace with this device':'Initialize private cloud from this device';status.textContent=remote.backup?'Cloud and local data differ. Neither copy has been overwritten.':'Cloud storage is empty. Verify local data before initializing it.';}
-  async function applyCloud(){if(!remote?.backup)return;window.validateBlacksmithBackup(remote.backup);const safety=snapshot();await retainRecovery(safety,'Device before cloud load');if(canonical(snapshot().data)!==canonical(safety.data))throw Error('Local data changed while the recovery copy was being saved. Retry loading cloud data; your changes are retained.');backupFile(safety,'before-cloud-restore');clearTimeout(timer);timer=null;connected=false;applying=true;const previous=keys.map(key=>[key,localStorage.getItem(key)]);try{for(const key of keys){if(Object.hasOwn(remote.backup.data,key))localStorage.setItem(key,JSON.stringify(remote.backup.data[key]));else localStorage.removeItem(key);}meta={revision:remote.revision,base:canonical(remote.backup.data)};await remember();}catch(error){for(const [key,value]of previous){if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);}applying=false;throw error;}location.reload();}
-  function hasDrafts(){const active=document.activeElement;if(active?.matches('input,textarea,select,[contenteditable=true]'))return true;if(window.blacksmithHasUnsavedOrderLocation?.())return true;return [...document.querySelectorAll('textarea')].some(el=>el.value.trim()&&!el.matches('.order-instructions-label textarea')&&el.value!==el.defaultValue);}
+  async function replaceLocalWithCloud(latest,baseline){
+    const previousMeta=meta,changes=[];
+    localStorage.setItem(metaKey,JSON.stringify({storage:'restore-in-progress',lastSavedAt:meta.lastSavedAt}));
+    clearTimeout(timer);timer=null;applying=true;
+    try{
+      for(const key of keys){
+        const previous=localStorage.getItem(key);
+        const next=Object.hasOwn(latest.backup.data,key)?JSON.stringify(latest.backup.data[key]):null;
+        if(next===previous)continue;
+        if(next===null)originalRemove.call(localStorage,key);else originalSet.call(localStorage,key,next);
+        changes.push({key,previous,next});
+      }
+      meta={...baseline,revision:latest.revision,base:canonical(latest.backup.data)};
+      await remember();
+    }catch(error){
+      meta=previousMeta;
+      for(const {key,previous,next} of changes.reverse()){
+        // Keep any edit made by the user or another tab during the IndexedDB write.
+        if(localStorage.getItem(key)!==next)continue;
+        if(previous===null)originalRemove.call(localStorage,key);else originalSet.call(localStorage,key,previous);
+      }
+      throw error;
+    }finally{applying=false;}
+    if(!hasDrafts())location.reload();
+    else status.textContent='Cloud data loaded. Finish your draft, then reload to see the updated records.';
+  }
+  async function applyCloud(){
+    if(!remote?.backup)return;
+    window.validateBlacksmithBackup(remote.backup);
+    const safety=snapshot();
+    await retainRecovery(safety,'Device before cloud load');
+    if(canonical(snapshot().data)!==canonical(safety.data))throw Error('Local data changed while the recovery copy was being saved. Retry loading cloud data; your changes are retained.');
+    backupFile(safety,'before-cloud-restore');
+    connected=false;
+    await replaceLocalWithCloud(remote,meta);
+  }
+  function hasDrafts(){
+    const editable='input:not([readonly]):not([disabled]),textarea:not([readonly]):not([disabled]),select:not([disabled]),[contenteditable=true]';
+    if(document.activeElement?.matches(editable))return true;
+    if(window.blacksmithHasUnsavedOrderLocation?.())return true;
+    return [...document.querySelectorAll('textarea:not([readonly]):not([disabled])')].some(el=>!el.closest('[hidden]')&&el.value.trim()&&!el.matches('.order-instructions-label textarea')&&el.value!==el.defaultValue);
+  }
   async function receiveLatest(latest){
     if(!latest?.backup||!localMatchesBase())return false;
     window.validateBlacksmithBackup(latest.backup);
-    remote=latest;if(hasDrafts()){status.textContent='Cloud update ready. Finish editing to receive it automatically.';return true;}
-    const safety=snapshot();await retainRecovery(safety,'Device before automatic cloud update');if(canonical(snapshot().data)!==canonical(safety.data)||hasDrafts())return false;
-    const previous=keys.map(key=>[key,localStorage.getItem(key)]);applying=true;clearTimeout(timer);timer=null;
-    try{for(const key of keys){if(Object.hasOwn(latest.backup.data,key))originalSet.call(localStorage,key,JSON.stringify(latest.backup.data[key]));else originalRemove.call(localStorage,key);}meta={...meta,revision:latest.revision,base:canonical(latest.backup.data)};await remember();location.reload();}
-    catch(error){for(const [key,value]of previous){if(value===null)originalRemove.call(localStorage,key);else originalSet.call(localStorage,key,value);}applying=false;throw error;}
+    remote=latest;
+    if(hasDrafts()){status.textContent='Cloud update ready. Finish editing to receive it automatically.';return true;}
+    const safety=snapshot();
+    await retainRecovery(safety,'Device before automatic cloud update');
+    if(canonical(snapshot().data)!==canonical(safety.data)||hasDrafts())return false;
+    await replaceLocalWithCloud(latest,meta);
     return true;
   }
   async function mergeCourierUpdates(latest){
@@ -109,31 +228,34 @@
     applying=true;try{originalSet.call(localStorage,'blacksmith-ready-orders-v1',JSON.stringify(merged['blacksmith-ready-orders-v1']||[]));meta={...meta,revision:latest.revision,base:canonical(latest.backup.data)};await remember();remote=latest;window.dispatchEvent(new Event('blacksmith-courier-delivery-updated'));}finally{applying=false;}
     status.textContent='Courier delivery status updated.';return true;
   }
-  async function connect({automatic=false}={}){if(busy)return;busy=true;try{if(location.origin!=='https://iamjericho.github.io')throw Error('Use your production GitHub Pages site for cloud sync. Local file backups still work here.');if(token.length<32)throw Error('Enter the sync access key configured in Cloudflare.');status.textContent='Checking private cloud data…';remote=await request();if(remote.backup)window.validateBlacksmithBackup(remote.backup);if((window.blacksmithStaffMode||!window.BAuth.hadLocalData)&&!meta.base&&remote.backup){await applyCloud();return;}await mergeCourierUpdates(remote);const local=snapshot(),same=remote.backup&&canonical(local.data)===canonical(remote.backup.data);if(same){meta={...meta,revision:remote.revision,base:canonical(local.data)};await remember();connected=true;paused=false;status.textContent='Cloud connected. Automatic saving is enabled.';get('cloudSyncChoices').hidden=true;}else if(remote.backup&&meta.revision===remote.revision){connected=true;paused=false;get('cloudSyncChoices').hidden=true;status.textContent='Cloud connected. Saving local changes…';schedule();}else if(remote.backup&&localMatchesBase()){if(automatic){connected=true;paused=false;await receiveLatest(remote);}else await applyCloud();}else offer();}catch(error){connected=false;paused=true;status.textContent=syncErrorMessage(error);}finally{busy=false;updateBadge();}}
+  async function connect({automatic=false}={}){if(busy)return;busy=true;try{if(location.origin!=='https://iamjericho.github.io')throw Error('Use your production GitHub Pages site for cloud sync. Local file backups still work here.');if(token.length<32)throw Error('Enter the sync access key configured in Cloudflare.');status.textContent='Checking private cloud data…';remote=await request();if(remote.backup)window.validateBlacksmithBackup(remote.backup);if((window.blacksmithStaffMode||!window.BAuth.hadLocalData)&&!meta.base&&remote.backup){await applyCloud();return;}await mergeCourierUpdates(remote);const local=snapshot(),same=remote.backup&&canonical(local.data)===canonical(remote.backup.data);if(same){meta={...meta,revision:remote.revision,base:canonical(local.data)};await remember();connected=true;paused=false;status.textContent='Cloud connected. Automatic saving is enabled.';get('cloudSyncChoices').hidden=true;}else if(remote.backup&&meta.revision===remote.revision){connected=true;paused=false;get('cloudSyncChoices').hidden=true;status.textContent='Cloud connected. Saving local changes…';schedule();}else if(remote.backup&&localMatchesBase()){if(automatic){connected=true;paused=false;if(!await receiveLatest(remote))offer();}else await applyCloud();}else offer();}catch(error){connected=false;paused=true;status.textContent=syncErrorMessage(error);}finally{busy=false;updateBadge();}}
   async function save(){if(!connected||paused)return;if(busy){timer=setTimeout(()=>{timer=null;save();},300);return;}busy=true;let saved=null;try{const latest=await request();if(latest.revision!==meta.revision){if(await receiveLatest(latest))return;if(!await mergeCourierUpdates(latest)){remote=latest;offer();return;}}const local=snapshot();saved=canonical(local.data);if(meta.base===saved){status.textContent='Cloud up to date.';return;}status.textContent='Saving private cloud data…';const result=await request('PUT',{revision:meta.revision??null,backup:local});meta={revision:result.revision,base:saved,lastSavedAt:new Date().toISOString()};await remember();remote={revision:result.revision,backup:local};status.textContent='Cloud saved at '+new Date().toLocaleTimeString();}catch(error){paused=true;status.textContent=syncErrorMessage(error)+' Local data and file backups remain available.';}finally{busy=false;if(connected&&!paused&&saved&&canonical(snapshot().data)!==saved)schedule();updateBadge();}}
   function schedule(){if(!connected||paused||applying)return;clearTimeout(timer);timer=null;status.textContent='Local changes waiting to sync…';timer=setTimeout(()=>{timer=null;save();},2000);updateBadge();}
   const originalSet=Storage.prototype.setItem,originalRemove=Storage.prototype.removeItem;
   Storage.prototype.setItem=function(key,value){originalSet.call(this,key,value);if(this===localStorage&&keys.includes(key))schedule();};Storage.prototype.removeItem=function(key){originalRemove.call(this,key);if(this===localStorage&&keys.includes(key))schedule();};
   get('connectCloudSync').addEventListener('click',()=>{token=get('cloudSyncKey').value.trim()||token;rememberConnection();get('cloudSyncKey').value='';paused=false;connect();});
-  get('disconnectCloudSync').addEventListener('click',()=>{connected=false;paused=true;token='';sessionStorage.removeItem(tokenKey);localStorage.removeItem(rememberedTokenKey);get('rememberCloudSync').checked=false;clearTimeout(timer);timer=null;get('cloudSyncChoices').hidden=true;status.textContent='Cloud disconnected. Local data is unchanged.';});
+  get('disconnectCloudSync').addEventListener('click',()=>{connected=false;paused=true;reconnectOnReturn=false;token='';sessionStorage.removeItem(tokenKey);localStorage.removeItem(rememberedTokenKey);get('rememberCloudSync').checked=false;clearTimeout(timer);timer=null;get('cloudSyncChoices').hidden=true;status.textContent='Cloud disconnected. Local data is unchanged.';});
   get('saveCloudSync').addEventListener('click',()=>{clearTimeout(timer);timer=null;if(paused||!connected){status.textContent='Connect cloud before saving.';return;}save();});
   get('loadCloudSync').addEventListener('click',async()=>{
     if(busy){status.textContent='Cloud sync is busy. Wait for it to finish, then tap Load latest cloud data again.';return;}
-    clearTimeout(timer);timer=null;connected=false;paused=true;busy=true;get('loadCloudSync').disabled=true;
+    clearTimeout(timer);timer=null;connected=false;paused=true;reconnectOnReturn=false;busy=true;get('loadCloudSync').disabled=true;
     try{
       if(location.origin!=='https://iamjericho.github.io')throw Error('Open your production GitHub Pages site to load cloud data.');
       token=get('cloudSyncKey').value.trim()||token;if(token.length<32)throw Error('Enter your sync access key, then tap Load latest cloud data. You do not need to connect first.');
       await prepareSyncStorage({allowMissingState:true});rememberConnection();get('cloudSyncKey').value='';status.textContent='Loading latest cloud data. This device will not upload any data…';
       remote=await request();if(!remote.backup)throw Error('No cloud backup exists yet. Save the accurate phone data to cloud first. This device has not been changed.');
       window.validateBlacksmithBackup(remote.backup);await applyCloud();
-    }catch(error){status.textContent=syncErrorMessage(error)+' Automatic uploading is paused.';}finally{busy=false;get('loadCloudSync').disabled=false;updateBadge();}
+    }catch(error){reconnectOnReturn=false;status.textContent=syncErrorMessage(error)+' Automatic uploading is paused.';}finally{busy=false;get('loadCloudSync').disabled=false;updateBadge();}
   });
-  get('uploadCloudSync').addEventListener('click',async()=>{if(busy)return;busy=true;try{const latest=await request();if(latest.revision!==remote.revision){remote=latest;offer();return;}if(remote.backup){await retainRecovery(remote.backup,'Cloud before device upload');backupFile(remote.backup,'cloud-before-replacement');}const local=snapshot();const result=await request('PUT',{revision:remote.revision,backup:local});remote={revision:result.revision,backup:local};meta={revision:result.revision,base:canonical(local.data),lastSavedAt:new Date().toISOString()};await remember();connected=true;paused=false;get('cloudSyncChoices').hidden=true;status.textContent='Private cloud initialized. Automatic saving is enabled.';}catch(error){status.textContent=syncErrorMessage(error);}finally{busy=false;}});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&token&&(!paused||reconnectOnReturn)&&!busy)connect({automatic:true});});
-  window.addEventListener('online',()=>{if(token)connect({automatic:true});});
+  get('uploadCloudSync').addEventListener('click',async()=>{if(busy)return;busy=true;try{const latest=await request();if(latest.revision!==remote.revision){remote=latest;offer();return;}if(remote.backup){await retainRecovery(remote.backup,'Cloud before device upload');backupFile(remote.backup,'cloud-before-replacement');}const local=snapshot();const result=await request('PUT',{revision:remote.revision,backup:local});remote={revision:result.revision,backup:local};meta={revision:result.revision,base:canonical(local.data),lastSavedAt:new Date().toISOString()};await remember();connected=true;paused=false;get('cloudSyncChoices').hidden=true;status.textContent='Private cloud initialized. Automatic saving is enabled.';}catch(error){reconnectOnReturn=false;status.textContent=syncErrorMessage(error);}finally{busy=false;updateBadge();}});
+  function resumeCloudCheck(){
+    if(!document.hidden&&navigator.onLine&&token&&(!paused||reconnectOnReturn)&&!busy)return connect({automatic:true});
+  }
+  document.addEventListener('visibilitychange',resumeCloudCheck);
+  window.addEventListener('online',resumeCloudCheck);
   window.addEventListener('beforeunload',event=>{if(token&&meta.base&&meta.base!==canonical(snapshot().data)){event.preventDefault();event.returnValue='';}});
-  window.addEventListener('storage',event=>{if(keys.includes(event.key)){if(!hasDrafts()){location.reload();return;}connected=false;paused=true;status.textContent='Another tab updated data. Finish your draft, then reload before editing saved records.';}});
-  setInterval(async()=>{if(!connected||paused||busy||document.hidden)return;if(meta.base!==canonical(snapshot().data)){schedule();return;}busy=true;try{const latest=await request();if(latest.revision!==meta.revision&&!await receiveLatest(latest)&&!await mergeCourierUpdates(latest)){remote=latest;offer();}}catch(error){paused=true;status.textContent=syncErrorMessage(error);}finally{busy=false;updateBadge();}},30000);
+  window.addEventListener('storage',event=>{if(keys.includes(event.key)){if(!hasDrafts()){location.reload();return;}connected=false;paused=true;reconnectOnReturn=false;status.textContent='Another tab updated data. Finish your draft, then reload before editing saved records.';}});
+  setInterval(async()=>{if(busy||document.hidden||!navigator.onLine)return;if(reconnectOnReturn){await resumeCloudCheck();return;}if(!connected||paused)return;if(meta.base!==canonical(snapshot().data)){schedule();return;}busy=true;try{const latest=await request();if(latest.revision!==meta.revision&&!await receiveLatest(latest)&&!await mergeCourierUpdates(latest)){remote=latest;offer();}}catch(error){paused=true;status.textContent=syncErrorMessage(error);}finally{busy=false;updateBadge();}},30000);
   document.addEventListener('focusout',()=>setTimeout(async()=>{if(connected&&!paused&&!busy&&remote?.revision!==meta.revision){busy=true;try{await receiveLatest(remote);}catch(error){paused=true;status.textContent=syncErrorMessage(error);}finally{busy=false;updateBadge();}}},0));
   get('cloudSyncKey').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();get('connectCloudSync').click();}});
   window.blacksmithCourierImageRequest=async function(path,payload){

@@ -1,8 +1,12 @@
 (function(){
+  window.blacksmithTekAmount=function(payment){
+    const match=String(payment||'').trim().match(/^((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(?:Tek(?:\s+Ceilings?)?|TC)$/i);
+    const amount=match?Number(match[1].replaceAll(',','')):NaN;
+    return Number.isFinite(amount)?amount:null;
+  };
   window.blacksmithCourierAmounts=function(order){
     const quote=typeof order.payment==='string'?order.payment.trim():'';
-    const match=quote.match(/^([\d,]+)(?:\.0+)?\s*(?:Tek(?:\s+Ceilings?)?|TC)$/i);
-    const total=match?Number(match[1].replace(/,/g,'')):NaN;
+    const total=window.blacksmithTekAmount(quote);
     let fee=null,source='missing';
     if(Number.isSafeInteger(order.courierPayout)&&order.courierPayout>=0){fee=order.courierPayout;source='recorded';}
     else if(order.delivery&&Number.isSafeInteger(total)&&total>=100){

@@ -2,7 +2,22 @@
   const itemKey='blacksmith-internal-items-v1',orderKey='blacksmith-ready-orders-v1';
   const read=(key,fallback)=>JSON.parse(localStorage.getItem(key)||JSON.stringify(fallback));
   window.blacksmithOrderHistory=function(){return [...(read(itemKey,{}).orderHistory||[])].sort((a,b)=>{const date=o=>{const value=Date.parse(o.importedOrderAt||o.completedAt||'');return Number.isNaN(value)?-Infinity:value;};const first=date(a),second=date(b);return first===second?0:second-first;});};
-  window.blacksmithArchiveOrder=function(order){const data=read(itemKey,{}),history=data.orderHistory||[];const archived={...order,completedAt:new Date().toISOString(),room:'',vault:'',previousRoom:order.room||order.previousRoom||'',previousVault:order.vault||order.previousVault||''};data.orderHistory=[archived,...history.filter(o=>o.id!==order.id)];localStorage.setItem(itemKey,JSON.stringify(data));return archived;};
+  window.blacksmithArchiveOrders=function(finished,active){
+    const data=read(itemKey,{}),history=data.orderHistory||[];
+    const ids=new Set(finished.map(order=>order.id));
+    const archived=finished.map(order=>({...order,completedAt:new Date().toISOString(),room:'',vault:'',
+      previousRoom:order.room||order.previousRoom||'',previousVault:order.vault||order.previousVault||''}));
+    const remaining=active.filter(order=>!ids.has(order.id));
+    data.orderHistory=[...archived.reverse(),...history.filter(order=>!ids.has(order.id))];
+    const previous=localStorage.getItem(orderKey);
+    localStorage.setItem(orderKey,JSON.stringify(remaining));
+    try{localStorage.setItem(itemKey,JSON.stringify(data));}
+    catch(error){
+      if(previous===null)localStorage.removeItem(orderKey);else localStorage.setItem(orderKey,previous);
+      throw error;
+    }
+    return remaining;
+  };
   window.blacksmithRestoreOrder = function(id, slots, external){
     const data = read(itemKey, {});
     const history = data.orderHistory || [];
