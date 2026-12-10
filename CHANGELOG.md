@@ -2,6 +2,10 @@
 
 Dated, readable records for ChatGPT, Codex and the owner. This log begins with November 7, 2026; earlier repository commits remain the source for older changes. Current source may supersede a dated snapshot.
 
+## December 9, 2026 — recognize changes already in cloud
+
+A device can automatically catch up when its last-synced baseline shows that its local changes are already in the newer cloud copy. Pending publication. [Update details](docs/updates/2026-12-09-cloud-already-saved.md)
+
 ## December 9, 2026 — synchronize past cached crafting totals
 
 Blacksmith can receive a newer cloud copy when the phone only differs from its last baseline by cached crafting totals. Conflict status identifies the differing sections. Pending publication. [Update details](docs/updates/2026-12-09-sync-crafting-cache.md)

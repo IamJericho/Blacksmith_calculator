@@ -49,6 +49,47 @@
     const initial=window.BAuth.initialStorage;
     return startupData!==null&&canonical(current)===startupData&&initial?.accountId===window.BAuth.state?.account?.id&&initial?.data&&matchesBase(initial.data);
   }
+  function cloudContainsLocalChanges(cloudData){
+    if(!meta.base)return false;
+    const base=JSON.parse(meta.base),local=snapshot().data;
+    const equal=(a,b)=>canonical(a)===canonical(b);
+    const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+    const ordersKey='blacksmith-ready-orders-v1',occupiedKey='blacksmith-occupied-pickup-locations-v1';
+
+    function includesChanges(previous,current,cloud,path){
+      if(equal(previous,current)||equal(current,cloud))return true;
+      if((path===ordersKey||path===settingsKey+'.orderHistory')&&[previous,current,cloud].every(value=>value===undefined||Array.isArray(value))){
+        const index=list=>{
+          const entries=list||[];
+          const indexed=new Map(entries.map(order=>[order?.id,order]));
+          return indexed.size===entries.length&&[...indexed.keys()].every(id=>typeof id==='string'&&id)?indexed:null;
+        };
+        const before=index(previous),after=index(current),remote=index(cloud);
+        if(!before||!after||!remote)return false;
+        // A reorder can affect assignment priority, so require it to match exactly.
+        const comparableOrder=list=>[...list.keys()].filter(id=>before.has(id)&&after.has(id));
+        if(!equal(comparableOrder(before),comparableOrder(after)))return false;
+        const localOrder=[...after.keys()].filter(id=>remote.has(id));
+        if(!equal(localOrder,[...remote.keys()].filter(id=>after.has(id))))return false;
+        return [...new Set([...before.keys(),...after.keys()])]
+          .every(id=>equal(before.get(id),after.get(id))||equal(after.get(id),remote.get(id)));
+      }
+      if(path===occupiedKey&&[previous,current,cloud].every(value=>value===undefined||Array.isArray(value)&&value.every(item=>typeof item==='string'))){
+        const before=new Set(previous),after=new Set(current),remote=new Set(cloud);
+        return [...new Set([...before,...after])].every(id=>before.has(id)===after.has(id)||after.has(id)===remote.has(id));
+      }
+      if(record(current)&&record(cloud)&&(previous===undefined||record(previous))){
+        return [...new Set([...Object.keys(previous||{}),...Object.keys(current)])].every(key=>
+          includesChanges(previous?.[key],current[key],cloud[key],path?path+'.'+key:key));
+      }
+      return false;
+    }
+
+    return includesChanges(comparableData(base),comparableData(local),comparableData(cloudData),'');
+  }
+  function canReceiveCloud(latest){
+    return !!latest?.backup&&(localMatchesBase()||cloudContainsLocalChanges(latest.backup.data));
+  }
   async function remember(){
     const db=await recoveryDB(),record={...meta,account:recoveryAccount};
     try{
@@ -235,7 +276,7 @@
     return [...document.querySelectorAll('textarea:not([readonly]):not([disabled])')].some(el=>!el.closest('[hidden]')&&el.value.trim()&&!el.matches('.order-instructions-label textarea')&&el.value!==el.defaultValue);
   }
   async function receiveLatest(latest){
-    if(!latest?.backup||!localMatchesBase())return false;
+    if(!canReceiveCloud(latest))return false;
     window.validateBlacksmithBackup(latest.backup);
     remote=latest;
     if(hasDrafts()){status.textContent='Cloud update ready. Finish editing to receive it automatically.';return true;}
@@ -252,7 +293,7 @@
     applying=true;try{originalSet.call(localStorage,'blacksmith-ready-orders-v1',JSON.stringify(merged['blacksmith-ready-orders-v1']||[]));meta={...meta,revision:latest.revision,base:canonical(latest.backup.data)};await remember();remote=latest;window.dispatchEvent(new Event('blacksmith-courier-delivery-updated'));}finally{applying=false;}
     status.textContent='Courier delivery status updated.';return true;
   }
-  async function connect({automatic=false}={}){if(busy)return;busy=true;try{if(location.origin!=='https://iamjericho.github.io')throw Error('Use your production GitHub Pages site for cloud sync. Local file backups still work here.');if(token.length<32)throw Error('Enter the sync access key configured in Cloudflare.');status.textContent='Checking private cloud data…';remote=await request();if(remote.backup)window.validateBlacksmithBackup(remote.backup);if((window.blacksmithStaffMode||!window.BAuth.hadLocalData)&&!meta.base&&remote.backup){await applyCloud();return;}await mergeCourierUpdates(remote);const local=snapshot(),same=remote.backup&&canonical(comparableData(local.data))===canonical(comparableData(remote.backup.data));if(same){meta={...meta,revision:remote.revision,base:canonical(remote.backup.data)};await remember();connected=true;paused=false;status.textContent='Cloud connected. Automatic saving is enabled.';get('cloudSyncChoices').hidden=true;}else if(remote.backup&&meta.revision===remote.revision){connected=true;paused=false;get('cloudSyncChoices').hidden=true;status.textContent='Cloud connected. Saving local changes…';schedule();}else if(remote.backup&&localMatchesBase()){if(automatic){connected=true;paused=false;if(!await receiveLatest(remote))offer();}else await applyCloud();}else offer();}catch(error){connected=false;paused=true;status.textContent=syncErrorMessage(error);}finally{busy=false;updateBadge();}}
+  async function connect({automatic=false}={}){if(busy)return;busy=true;try{if(location.origin!=='https://iamjericho.github.io')throw Error('Use your production GitHub Pages site for cloud sync. Local file backups still work here.');if(token.length<32)throw Error('Enter the sync access key configured in Cloudflare.');status.textContent='Checking private cloud data…';remote=await request();if(remote.backup)window.validateBlacksmithBackup(remote.backup);if((window.blacksmithStaffMode||!window.BAuth.hadLocalData)&&!meta.base&&remote.backup){await applyCloud();return;}await mergeCourierUpdates(remote);const local=snapshot(),same=remote.backup&&canonical(comparableData(local.data))===canonical(comparableData(remote.backup.data));if(same){meta={...meta,revision:remote.revision,base:canonical(remote.backup.data)};await remember();connected=true;paused=false;status.textContent='Cloud connected. Automatic saving is enabled.';get('cloudSyncChoices').hidden=true;}else if(remote.backup&&meta.revision===remote.revision){connected=true;paused=false;get('cloudSyncChoices').hidden=true;status.textContent='Cloud connected. Saving local changes…';schedule();}else if(canReceiveCloud(remote)){if(automatic){connected=true;paused=false;if(!await receiveLatest(remote))offer();}else await applyCloud();}else offer();}catch(error){connected=false;paused=true;status.textContent=syncErrorMessage(error);}finally{busy=false;updateBadge();}}
   async function save(){if(!connected||paused)return;if(busy){timer=setTimeout(()=>{timer=null;save();},300);return;}busy=true;let saved=null;try{const latest=await request();if(latest.revision!==meta.revision){if(await receiveLatest(latest))return;if(!await mergeCourierUpdates(latest)){remote=latest;offer();return;}}const local=snapshot();saved=canonical(local.data);if(localMatchesBase()){status.textContent='Cloud up to date.';return;}status.textContent='Saving private cloud data…';const result=await request('PUT',{revision:meta.revision??null,backup:local});meta={revision:result.revision,base:saved,lastSavedAt:new Date().toISOString()};await remember();remote={revision:result.revision,backup:local};status.textContent='Cloud saved at '+new Date().toLocaleTimeString();}catch(error){paused=true;status.textContent=syncErrorMessage(error)+' Local data and file backups remain available.';}finally{busy=false;if(connected&&!paused&&saved&&canonical(snapshot().data)!==saved)schedule();updateBadge();}}
   function schedule(){if(!connected||paused||applying||localMatchesBase())return;clearTimeout(timer);timer=null;status.textContent='Local changes waiting to sync…';timer=setTimeout(()=>{timer=null;save();},2000);updateBadge();}
   const originalSet=Storage.prototype.setItem,originalRemove=Storage.prototype.removeItem;
