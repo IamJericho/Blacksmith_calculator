@@ -38,23 +38,25 @@
     const help = document.createElement('p');
     help.textContent = 'Leave a field blank to clear it. Recipe and surcharge changes update the price for recipe-priced shop items.';
     form.append(heading, help);
-    let nameInput, typeInput, forSale, shopGroup, shopCategory;
-    if (adding || entry.customId) {
+    const custom = adding || !!entry.customId;
+    const nameLabel = document.createElement('label');
+    const nameInput = document.createElement('input');
+    nameInput.className = 'form-control';
+    nameInput.required = true;
+    nameInput.maxLength = 120;
+    nameInput.value = name;
+    nameLabel.append(custom ? 'Full blueprint name' : 'Library display name', nameInput);
+    form.append(nameLabel);
+    let typeInput, forSale, shopGroup, shopCategory;
+    if (custom) {
       help.textContent = 'Choose For sale to list this blueprint in the customer shop. Prices use the recipe plus your Tek surcharge.';
-      const nameLabel = document.createElement('label');
-      nameInput = document.createElement('input');
-      nameInput.className = 'form-control';
-      nameInput.required = true;
-      nameInput.maxLength = 120;
-      nameInput.value = entry.name;
-      nameLabel.append('Full blueprint name', nameInput);
       const typeLabel = document.createElement('label');
       typeInput = document.createElement('select');
       typeInput.className = 'form-select';
       for (const type of ['Saddles', 'Platform Saddles', 'Armor', 'Weapons', 'Tools', 'Companion', 'Other']) typeInput.add(new Option(type, type));
       typeInput.value = entry.category || 'Other';
       typeLabel.append('Blueprint type', typeInput);
-      form.append(nameLabel, typeLabel);
+      form.append(typeLabel);
       const saleLabel = document.createElement('label');
       saleLabel.className = 'check';
       forSale = document.createElement('input');
@@ -153,7 +155,7 @@
     });
     details.append(materialFields, pickerLabel, add);
     form.append(details);
-    const surcharge = row.priced || nameInput ? numberField(form, 'Additional surcharge (Tek)', row.surcharge ?? entry.surcharge ?? 0, '1') : null;
+    const surcharge = row.priced || custom ? numberField(form, 'Additional surcharge (Tek)', row.surcharge ?? entry.surcharge ?? 0, '1') : null;
     if (surcharge) surcharge.max = '1000000000';
     const pricePreview = document.createElement('p');
     pricePreview.setAttribute('role', 'status');
@@ -195,28 +197,37 @@
       dialog.remove();
       (adding ? addBlueprint : row.card.hidden ? panel.querySelector('#blueprintSearch') : edit).focus();
     });
+    const readDetails = () => ({
+      stats: {...Object.fromEntries(statInputs.filter(([, input]) => input.value !== '')
+        .map(([key, input]) => [key, input.value])), note: notes.value.trim()},
+      materials: readMaterials(),
+      ...(surcharge ? {surcharge: surcharge.valueAsNumber || 0} : {})
+    });
+    const initialDetails = JSON.stringify(readDetails());
     form.addEventListener('submit', event => {
       event.preventDefault();
       try {
-        const updatedStats = Object.fromEntries(statInputs.filter(([, input]) => input.value !== '')
-          .map(([key, input]) => [key, input.value]));
-        const updatedMaterials = readMaterials();
-        if (Object.values(updatedMaterials).some(value => !Number.isSafeInteger(value))) {
-          throw Error('Enter whole material quantities within the supported number range.');
+        const fullName = nameInput.value.trim();
+        if (!fullName) { nameInput.focus(); throw Error('Enter the full blueprint name.'); }
+        const updatedDetails = readDetails();
+        const {materials: updatedMaterials} = updatedDetails;
+        const detailsChanged = custom || JSON.stringify(updatedDetails) !== initialDetails;
+        if (detailsChanged) {
+          if (Object.values(updatedMaterials).some(value => !Number.isSafeInteger(value))) {
+            throw Error('Enter whole material quantities within the supported number range.');
+          }
+          if (surcharge && (!custom || forSale.checked) && !Object.keys(updatedMaterials).length) {
+            details.open = true;
+            throw Error('Enter at least one material to price this item.');
+          }
+          if (surcharge && Object.keys(updatedMaterials).length) window.DTJ_PRICING.priceItem(updatedMaterials);
         }
-        if (surcharge && (!nameInput || forSale.checked) && !Object.keys(updatedMaterials).length) {
-          details.open = true;
-          throw Error('Enter at least one material to price this item.');
-        }
-        if (surcharge && Object.keys(updatedMaterials).length) window.DTJ_PRICING.priceItem(updatedMaterials);
         const prefs = readPrefs();
-        if (nameInput) {
-          const fullName = nameInput.value.trim();
-          if (!fullName) { nameInput.focus(); throw Error('Enter the full blueprint name.'); }
+        if (custom) {
           if (/["&<>|]/.test(fullName)) throw Error('Blueprint names cannot contain double quotes, &, <, > or |.');
           if (forSale.checked && window.blacksmithCustomBlueprintConflict({...entry, name: fullName, shopGroup: shopGroup.value, shopCategory: shopCategory.value})) throw Error('That shop item already exists. Edit its existing blueprint, or use a distinct name for this version.');
           const custom = Array.isArray(prefs.customBlueprints) ? prefs.customBlueprints : [];
-          const updatedEntry = {...entry, name: fullName, category: typeInput.value, forSale: forSale.checked, shopGroup: shopGroup.value, shopCategory: ['regular','platform'].includes(shopGroup.value) ? '' : shopCategory.value, surcharge: surcharge.valueAsNumber || 0, stats: {...updatedStats, note: notes.value.trim()}, item: {materials: updatedMaterials}};
+          const updatedEntry = {...entry, name: fullName, category: typeInput.value, forSale: forSale.checked, shopGroup: shopGroup.value, shopCategory: ['regular','platform'].includes(shopGroup.value) ? '' : shopCategory.value, surcharge: surcharge.valueAsNumber || 0, stats: updatedDetails.stats, item: {materials: updatedMaterials}};
           prefs.customBlueprints = [...custom.filter(item => item.customId !== entry.customId), updatedEntry];
           localStorage.setItem(prefsKey, JSON.stringify(prefs));
           Object.assign(entry, updatedEntry);
@@ -232,13 +243,14 @@
           status.textContent = 'Blueprint saved for ' + entry.name + '.';
           return;
         }
-        prefs.blueprintEdits = {...prefs.blueprintEdits, [row.key]: {stats: {...updatedStats, note: notes.value.trim()}, materials: updatedMaterials, ...(surcharge ? {surcharge: surcharge.valueAsNumber || 0} : {})}};
+        const saved = {...prefs.blueprintEdits?.[row.key], ...(detailsChanged ? updatedDetails : {}), displayName: fullName};
+        prefs.blueprintEdits = {...prefs.blueprintEdits, [row.key]: saved};
         localStorage.setItem(prefsKey, JSON.stringify(prefs));
-        window.blacksmithApplyBlueprintPricing(prefs.blueprintEdits);
-        renderCard(row, prefs.blueprintEdits[row.key]);
+        if (detailsChanged) window.blacksmithApplyBlueprintPricing(prefs.blueprintEdits);
+        renderCard(row, saved);
         filter();
         dialog.close();
-        status.textContent = 'Blueprint saved for ' + entry.name + '.';
+        status.textContent = 'Blueprint saved for ' + fullName + '.';
       } catch (error) {
         message.textContent = 'Could not save the blueprint. ' + error.message;
       }
@@ -250,7 +262,7 @@
   function renderCard(row, saved) {
     const {entry, card, edit} = row;
     const baseStats = entry.customId ? entry.stats || {} : entry.group.startsWith('cursed') ? {} : blueprintStats[entry.name] || {};
-    const name = baseStats.displayName || entry.name;
+    const name = (typeof saved?.displayName === 'string' && saved.displayName.trim()) || baseStats.displayName || entry.name;
     const stats = saved?.stats ?? baseStats;
     const materials = saved?.materials ?? Object.fromEntries(Object.entries(entry.item.materials || {})
       .filter(([code]) => !['D','J','Q'].includes(code)));
@@ -260,6 +272,7 @@
 
     const heading = document.createElement('h4');
     heading.textContent = name;
+    edit.setAttribute('aria-label', 'Edit ' + name + ' · ' + labels[entry.group]);
     const tag = document.createElement('p');
     tag.className = 'note';
     tag.textContent = (entry.customId && entry.forSale ? 'For sale · ' + labels[entry.shopGroup] : labels[entry.group]) + (entry.category ? ' · ' + entry.category : '');
@@ -317,7 +330,7 @@
     copy.setAttribute('aria-label', 'Copy materials for ' + name + ' · ' + labels[entry.group]);
     copy.addEventListener('click', () => {
       const lines = [name, tag.textContent, 'Materials for 1 item:', ...materialPairs.map(([label, value]) => label + ': ' + value)];
-      window.blacksmithCopy(lines.join('\n'), copy, 'Materials copied for ' + entry.name + '!');
+      window.blacksmithCopy(lines.join('\n'), copy, 'Materials copied for ' + name + '!');
     });
     const actions = document.createElement('div');
     actions.className = 'order-edit-actions';
@@ -345,7 +358,6 @@
     edit.type = 'button';
     edit.className = 'btn btn-secondary';
     edit.textContent = 'Edit';
-    edit.setAttribute('aria-label', 'Edit ' + entry.name + ' · ' + labels[entry.group]);
     const row = {entry, key, card, edit, group: entry.group};
     edit.addEventListener('click', () => editBlueprint(row));
     renderCard(row, edits[key]);

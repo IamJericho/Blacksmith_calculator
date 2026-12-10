@@ -2,6 +2,10 @@
 
 Dated, readable records for ChatGPT, Codex and the owner. This log begins with November 7, 2026; earlier repository commits remain the source for older changes. Current source may supersede a dated snapshot.
 
+## December 10, 2026 — edit Blueprint Library names
+
+Built-in blueprints now have an editable library display name. Renaming one preserves its catalog identity, recipe, stats and price. Pending publication. [Update details](docs/updates/2026-12-10-blueprint-names.md)
+
 ## December 9, 2026 — require current cloud data before editing
 
 The signed-in order desk checks the shared cloud copy on open, reconnect, and return to the foreground. If a cached copy differs and there are no edits from the current session, the cloud copy replaces it after a local recovery copy is verified. Operational writes are blocked while offline or waiting for a cloud check. Saves still use the shared revision to protect simultaneous online changes. Pending publication. [Update details](docs/updates/2026-12-09-cloud-first.md)
