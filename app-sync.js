@@ -18,12 +18,36 @@
 
   function canonical(value){if(Array.isArray(value))return '['+value.map(canonical).join(',')+']';if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+canonical(value[key])).join(',')+'}';return JSON.stringify(value);}
   function snapshot(){const data={};for(const key of keys){const raw=localStorage.getItem(key);if(raw!==null)data[key]=JSON.parse(raw);}return {format:'blacksmith-data',version:1,savedAt:new Date().toISOString(),data};}
+  const settingsKey='blacksmith-internal-items-v1';
+  let comparisonBase=null,comparisonBaseValue=null;
+  function comparableData(data){
+    const settings=data[settingsKey];
+    if(!settings||typeof settings!=='object'||Array.isArray(settings))return data;
+    const comparable={...data},prefs={...settings};
+    // The crafting report rebuilds these values from active orders.
+    if(prefs.craftingOrdersProjectionVersion===1){
+      delete prefs.items;
+      delete prefs.craftingOrdersProjectionVersion;
+    }
+    delete prefs.previousCraftingItems;
+    if(Object.keys(prefs).length)comparable[settingsKey]=prefs;
+    else delete comparable[settingsKey];
+    return comparable;
+  }
+  function matchesBase(data){
+    if(typeof meta.base!=='string')return false;
+    if(comparisonBase!==meta.base){
+      comparisonBase=meta.base;
+      try{comparisonBaseValue=canonical(comparableData(JSON.parse(meta.base)));}
+      catch(_){comparisonBaseValue=null;}
+    }
+    return comparisonBaseValue!==null&&canonical(comparableData(data))===comparisonBaseValue;
+  }
   function localMatchesBase(){
-    if(!meta.base)return false;
-    const current=canonical(snapshot().data);
-    if(meta.base===current)return true;
+    const current=snapshot().data;
+    if(matchesBase(current))return true;
     const initial=window.BAuth.initialStorage;
-    return startupData!==null&&current===startupData&&initial?.accountId===window.BAuth.state?.account?.id&&initial?.data&&meta.base===canonical(initial.data);
+    return startupData!==null&&canonical(current)===startupData&&initial?.accountId===window.BAuth.state?.account?.id&&initial?.data&&matchesBase(initial.data);
   }
   async function remember(){
     const db=await recoveryDB(),record={...meta,account:recoveryAccount};
@@ -166,8 +190,8 @@
   }
 
   function summary(backup){const data=backup?.data||{};return `${data['blacksmith-ready-orders-v1']?.length||0} Orders; ${Object.keys(data['blacksmith-material-inventory-v1']||{}).length} inventory entries`;}
-  function differenceSummary(){const local=snapshot().data,cloud=remote?.backup?.data||{},labels=['Inventory','Shop settings and history','Orders','Outside-room occupancy','Restock settings'];return keys.filter(key=>canonical(local[key])!==canonical(cloud[key])).map(key=>labels[keys.indexOf(key)]).join(', ');}
-  function offer(){paused=true;connected=false;if(window.blacksmithStaffMode){get('cloudSyncChoices').hidden=true;status.textContent='Different sections: '+differenceSummary()+'. Cloud and local data differ. Your local changes are retained. Use Load latest cloud data to keep a recovery copy and recover this device.';return;}get('cloudSyncChoices').hidden=false;get('cloudSyncComparison').textContent='Cloud: '+summary(remote.backup)+'. This device: '+summary(snapshot())+'. Choose which complete copy to keep. A verified recovery copy is kept in this browser before replacement, and a download is started.';get('uploadCloudSync').textContent=remote.backup?'Download cloud safety backup & replace with this device':'Initialize private cloud from this device';status.textContent=remote.backup?'Cloud and local data differ. Neither copy has been overwritten.':'Cloud storage is empty. Verify local data before initializing it.';}
+  function differenceSummary(){const local=comparableData(snapshot().data),cloud=comparableData(remote?.backup?.data||{}),labels=['Inventory','Shop settings and history','Orders','Outside-room occupancy','Restock settings'];return keys.filter(key=>canonical(local[key])!==canonical(cloud[key])).map(key=>labels[keys.indexOf(key)]).join(', ');}
+  function offer(){paused=true;connected=false;if(window.blacksmithStaffMode){get('cloudSyncChoices').hidden=true;status.textContent='Different sections: '+differenceSummary()+'. Cloud and local data differ. Your local changes are retained. Use Load latest cloud data to keep a recovery copy and recover this device.';return;}get('cloudSyncChoices').hidden=false;get('cloudSyncComparison').textContent='Cloud: '+summary(remote.backup)+'. This device: '+summary(snapshot())+'. Choose which complete copy to keep. A verified recovery copy is kept in this browser before replacement, and a download is started.';get('uploadCloudSync').textContent=remote.backup?'Download cloud safety backup & replace with this device':'Initialize private cloud from this device';status.textContent=remote.backup?'Cloud and local data differ. Different sections: '+differenceSummary()+'. Neither copy has been overwritten.':'Cloud storage is empty. Verify local data before initializing it.';}
   async function replaceLocalWithCloud(latest,baseline){
     const previousMeta=meta,changes=[];
     localStorage.setItem(metaKey,JSON.stringify({storage:'restore-in-progress',lastSavedAt:meta.lastSavedAt}));
@@ -228,9 +252,9 @@
     applying=true;try{originalSet.call(localStorage,'blacksmith-ready-orders-v1',JSON.stringify(merged['blacksmith-ready-orders-v1']||[]));meta={...meta,revision:latest.revision,base:canonical(latest.backup.data)};await remember();remote=latest;window.dispatchEvent(new Event('blacksmith-courier-delivery-updated'));}finally{applying=false;}
     status.textContent='Courier delivery status updated.';return true;
   }
-  async function connect({automatic=false}={}){if(busy)return;busy=true;try{if(location.origin!=='https://iamjericho.github.io')throw Error('Use your production GitHub Pages site for cloud sync. Local file backups still work here.');if(token.length<32)throw Error('Enter the sync access key configured in Cloudflare.');status.textContent='Checking private cloud data…';remote=await request();if(remote.backup)window.validateBlacksmithBackup(remote.backup);if((window.blacksmithStaffMode||!window.BAuth.hadLocalData)&&!meta.base&&remote.backup){await applyCloud();return;}await mergeCourierUpdates(remote);const local=snapshot(),same=remote.backup&&canonical(local.data)===canonical(remote.backup.data);if(same){meta={...meta,revision:remote.revision,base:canonical(local.data)};await remember();connected=true;paused=false;status.textContent='Cloud connected. Automatic saving is enabled.';get('cloudSyncChoices').hidden=true;}else if(remote.backup&&meta.revision===remote.revision){connected=true;paused=false;get('cloudSyncChoices').hidden=true;status.textContent='Cloud connected. Saving local changes…';schedule();}else if(remote.backup&&localMatchesBase()){if(automatic){connected=true;paused=false;if(!await receiveLatest(remote))offer();}else await applyCloud();}else offer();}catch(error){connected=false;paused=true;status.textContent=syncErrorMessage(error);}finally{busy=false;updateBadge();}}
-  async function save(){if(!connected||paused)return;if(busy){timer=setTimeout(()=>{timer=null;save();},300);return;}busy=true;let saved=null;try{const latest=await request();if(latest.revision!==meta.revision){if(await receiveLatest(latest))return;if(!await mergeCourierUpdates(latest)){remote=latest;offer();return;}}const local=snapshot();saved=canonical(local.data);if(meta.base===saved){status.textContent='Cloud up to date.';return;}status.textContent='Saving private cloud data…';const result=await request('PUT',{revision:meta.revision??null,backup:local});meta={revision:result.revision,base:saved,lastSavedAt:new Date().toISOString()};await remember();remote={revision:result.revision,backup:local};status.textContent='Cloud saved at '+new Date().toLocaleTimeString();}catch(error){paused=true;status.textContent=syncErrorMessage(error)+' Local data and file backups remain available.';}finally{busy=false;if(connected&&!paused&&saved&&canonical(snapshot().data)!==saved)schedule();updateBadge();}}
-  function schedule(){if(!connected||paused||applying)return;clearTimeout(timer);timer=null;status.textContent='Local changes waiting to sync…';timer=setTimeout(()=>{timer=null;save();},2000);updateBadge();}
+  async function connect({automatic=false}={}){if(busy)return;busy=true;try{if(location.origin!=='https://iamjericho.github.io')throw Error('Use your production GitHub Pages site for cloud sync. Local file backups still work here.');if(token.length<32)throw Error('Enter the sync access key configured in Cloudflare.');status.textContent='Checking private cloud data…';remote=await request();if(remote.backup)window.validateBlacksmithBackup(remote.backup);if((window.blacksmithStaffMode||!window.BAuth.hadLocalData)&&!meta.base&&remote.backup){await applyCloud();return;}await mergeCourierUpdates(remote);const local=snapshot(),same=remote.backup&&canonical(comparableData(local.data))===canonical(comparableData(remote.backup.data));if(same){meta={...meta,revision:remote.revision,base:canonical(remote.backup.data)};await remember();connected=true;paused=false;status.textContent='Cloud connected. Automatic saving is enabled.';get('cloudSyncChoices').hidden=true;}else if(remote.backup&&meta.revision===remote.revision){connected=true;paused=false;get('cloudSyncChoices').hidden=true;status.textContent='Cloud connected. Saving local changes…';schedule();}else if(remote.backup&&localMatchesBase()){if(automatic){connected=true;paused=false;if(!await receiveLatest(remote))offer();}else await applyCloud();}else offer();}catch(error){connected=false;paused=true;status.textContent=syncErrorMessage(error);}finally{busy=false;updateBadge();}}
+  async function save(){if(!connected||paused)return;if(busy){timer=setTimeout(()=>{timer=null;save();},300);return;}busy=true;let saved=null;try{const latest=await request();if(latest.revision!==meta.revision){if(await receiveLatest(latest))return;if(!await mergeCourierUpdates(latest)){remote=latest;offer();return;}}const local=snapshot();saved=canonical(local.data);if(localMatchesBase()){status.textContent='Cloud up to date.';return;}status.textContent='Saving private cloud data…';const result=await request('PUT',{revision:meta.revision??null,backup:local});meta={revision:result.revision,base:saved,lastSavedAt:new Date().toISOString()};await remember();remote={revision:result.revision,backup:local};status.textContent='Cloud saved at '+new Date().toLocaleTimeString();}catch(error){paused=true;status.textContent=syncErrorMessage(error)+' Local data and file backups remain available.';}finally{busy=false;if(connected&&!paused&&saved&&canonical(snapshot().data)!==saved)schedule();updateBadge();}}
+  function schedule(){if(!connected||paused||applying||localMatchesBase())return;clearTimeout(timer);timer=null;status.textContent='Local changes waiting to sync…';timer=setTimeout(()=>{timer=null;save();},2000);updateBadge();}
   const originalSet=Storage.prototype.setItem,originalRemove=Storage.prototype.removeItem;
   Storage.prototype.setItem=function(key,value){originalSet.call(this,key,value);if(this===localStorage&&keys.includes(key))schedule();};Storage.prototype.removeItem=function(key){originalRemove.call(this,key);if(this===localStorage&&keys.includes(key))schedule();};
   get('connectCloudSync').addEventListener('click',()=>{token=get('cloudSyncKey').value.trim()||token;rememberConnection();get('cloudSyncKey').value='';paused=false;connect();});
@@ -253,9 +277,9 @@
   }
   document.addEventListener('visibilitychange',resumeCloudCheck);
   window.addEventListener('online',resumeCloudCheck);
-  window.addEventListener('beforeunload',event=>{if(token&&meta.base&&meta.base!==canonical(snapshot().data)){event.preventDefault();event.returnValue='';}});
+  window.addEventListener('beforeunload',event=>{if(token&&meta.base&&!localMatchesBase()){event.preventDefault();event.returnValue='';}});
   window.addEventListener('storage',event=>{if(keys.includes(event.key)){if(!hasDrafts()){location.reload();return;}connected=false;paused=true;reconnectOnReturn=false;status.textContent='Another tab updated data. Finish your draft, then reload before editing saved records.';}});
-  setInterval(async()=>{if(busy||document.hidden||!navigator.onLine)return;if(reconnectOnReturn){await resumeCloudCheck();return;}if(!connected||paused)return;if(meta.base!==canonical(snapshot().data)){schedule();return;}busy=true;try{const latest=await request();if(latest.revision!==meta.revision&&!await receiveLatest(latest)&&!await mergeCourierUpdates(latest)){remote=latest;offer();}}catch(error){paused=true;status.textContent=syncErrorMessage(error);}finally{busy=false;updateBadge();}},30000);
+  setInterval(async()=>{if(busy||document.hidden||!navigator.onLine)return;if(reconnectOnReturn){await resumeCloudCheck();return;}if(!connected||paused)return;if(!localMatchesBase()){schedule();return;}busy=true;try{const latest=await request();if(latest.revision!==meta.revision&&!await receiveLatest(latest)&&!await mergeCourierUpdates(latest)){remote=latest;offer();}}catch(error){paused=true;status.textContent=syncErrorMessage(error);}finally{busy=false;updateBadge();}},30000);
   document.addEventListener('focusout',()=>setTimeout(async()=>{if(connected&&!paused&&!busy&&remote?.revision!==meta.revision){busy=true;try{await receiveLatest(remote);}catch(error){paused=true;status.textContent=syncErrorMessage(error);}finally{busy=false;updateBadge();}}},0));
   get('cloudSyncKey').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();get('connectCloudSync').click();}});
   window.blacksmithCourierImageRequest=async function(path,payload){

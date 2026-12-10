@@ -2,6 +2,10 @@
 
 Dated, readable records for ChatGPT, Codex and the owner. This log begins with November 7, 2026; earlier repository commits remain the source for older changes. Current source may supersede a dated snapshot.
 
+## December 9, 2026 — synchronize past cached crafting totals
+
+Blacksmith can receive a newer cloud copy when the phone only differs from its last baseline by cached crafting totals. Conflict status identifies the differing sections. Pending publication. [Update details](docs/updates/2026-12-09-sync-crafting-cache.md)
+
 ## December 8, 2026 — site audit fixes
 
 Cloud sync ignores read-only previews and protects edits during a failed restore. Cloud and file restores validate order records before replacement. Analytics reports no longer write derived records to shared settings, and imported dates and Tek payments are handled consistently. Active orders and History are updated together when archiving. Recovery copies are listed without loading their contents. Removed unused scripts and reconciled deployment notes. Pending publication. [Update details](docs/updates/2026-12-08-site-audit.md)

@@ -1,10 +1,11 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const KEY='blacksmith-ready-orders-v1',META='blacksmith-cloud-sync-meta-v1';
 const backup=data=>({format:'blacksmith-data',version:1,savedAt:'2026-12-01',data:{[KEY]:data}});
-async function fixture({fail=false,afterAdd,automatic=false,startupDefaults=false,persistedEdits=false,editDuringFetch=false,staff=false,wrongAccount=false,lateStartup=false,rejectLargeMeta=false,legacySnapshot=false,stateWriteFails=false,storedState=false,corruptRecoveryRead=false,missingState=false,fetchCloud,beforeStateWrite,validateBackup,readOnlyPreview=false}={}){
+async function fixture({fail=false,afterAdd,automatic=false,startupDefaults=false,persistedEdits=false,editDuringFetch=false,staff=false,wrongAccount=false,lateStartup=false,rejectLargeMeta=false,legacySnapshot=false,stateWriteFails=false,storedState=false,corruptRecoveryRead=false,missingState=false,fetchCloud,beforeStateWrite,validateBackup,readOnlyPreview=false,localSettings}={}){
  let enforceQuota=false;const records=new Map(),states=new Map();
  class Storage{constructor(){this.values=new Map()}getItem(k){return this.values.get(k)??null}setItem(k,v){if(enforceQuota&&rejectLargeMeta&&k===META&&JSON.parse(v).base){const error=Error('The quota has been exceeded.');error.name='QuotaExceededError';throw error;}this.values.set(k,String(v))}removeItem(k){this.values.delete(k)}}
  const localStorage=new Storage(),sessionStorage=new Storage();localStorage.setItem(KEY,JSON.stringify([{id:'local-only'}]));
+ if(localSettings)localStorage.setItem('blacksmith-internal-items-v1',JSON.stringify(localSettings));
  if(automatic)localStorage.setItem(META,JSON.stringify({revision:'old',base:JSON.stringify({[KEY]:[{id:'local-only'}]})}));
  if(startupDefaults)localStorage.setItem('blacksmith-occupied-pickup-locations-v1',JSON.stringify(['C|11']));
  if(persistedEdits)localStorage.setItem(KEY,JSON.stringify([{id:'unsynced-before-boot'}]));
@@ -129,4 +130,18 @@ test('read-only pickup previews do not block an automatic cloud update',async()=
  assert.equal(f.reloads,1);
  assert.equal(f.puts,0);
  assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'cloud-only'}]);
+});
+
+test('a crafting projection persisted on an untouched phone does not block a newer cloud revision',async()=>{
+ const f=await fixture({storedState:true,localSettings:{craftingOrdersProjectionVersion:1,items:{},previousCraftingItems:{}}});
+ assert.equal(f.reloads,1);
+ assert.equal(f.puts,0);
+ assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'cloud-only'}]);
+});
+test('a real setting change still pauses automatic catch-up even with a crafting projection',async()=>{
+ const f=await fixture({storedState:true,localSettings:{craftingOrdersProjectionVersion:1,items:{},offlinePickupLocations:['A|11']}});
+ assert.equal(f.reloads,0);
+ assert.equal(f.puts,0);
+ assert.match(f.nodes.get('cloudSyncStatus').textContent,/Different sections: .*Shop settings/);
+ assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'local-only'}]);
 });
