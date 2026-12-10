@@ -2,6 +2,10 @@
 
 Dated, readable records for ChatGPT, Codex and the owner. This log begins with November 7, 2026; earlier repository commits remain the source for older changes. Current source may supersede a dated snapshot.
 
+## December 9, 2026 — require current cloud data before editing
+
+The signed-in order desk checks the shared cloud copy on open, reconnect, and return to the foreground. If a cached copy differs and there are no edits from the current session, the cloud copy replaces it after a local recovery copy is verified. Operational writes are blocked while offline or waiting for a cloud check. Saves still use the shared revision to protect simultaneous online changes. Pending publication. [Update details](docs/updates/2026-12-09-cloud-first.md)
+
 ## December 9, 2026 — compare packing quantities during cloud sync
 
 Sync treats an omitted packing count and zero as equivalent. Conflict details show the differing packed items and quantities. Pending publication. [Update details](docs/updates/2026-12-09-sync-differences.md#packing-counts)

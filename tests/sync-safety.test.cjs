@@ -1,9 +1,10 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const KEY='blacksmith-ready-orders-v1',META='blacksmith-cloud-sync-meta-v1';
 const backup=data=>({format:'blacksmith-data',version:1,savedAt:'2026-12-01',data:{[KEY]:data}});
-async function fixture({fail=false,afterAdd,automatic=false,startupDefaults=false,persistedEdits=false,editDuringFetch=false,staff=false,wrongAccount=false,lateStartup=false,rejectLargeMeta=false,legacySnapshot=false,stateWriteFails=false,storedState=false,corruptRecoveryRead=false,missingState=false,fetchCloud,beforeStateWrite,validateBackup,readOnlyPreview=false,localSettings,startingData,baselineData}={}){
+async function fixture({fail=false,afterAdd,automatic=false,startupDefaults=false,persistedEdits=false,editDuringFetch=false,staff=false,wrongAccount=false,lateStartup=false,rejectLargeMeta=false,legacySnapshot=false,stateWriteFails=false,storedState=false,corruptRecoveryRead=false,missingState=false,fetchCloud,beforeStateWrite,validateBackup,readOnlyPreview=false,localSettings,startingData,baselineData,startOffline=false}={}){
  let enforceQuota=false;const records=new Map(),states=new Map();
  class Storage{constructor(){this.values=new Map()}getItem(k){return this.values.get(k)??null}setItem(k,v){if(enforceQuota&&rejectLargeMeta&&k===META&&JSON.parse(v).base){const error=Error('The quota has been exceeded.');error.name='QuotaExceededError';throw error;}this.values.set(k,String(v))}removeItem(k){this.values.delete(k)}}
+ const externalWrite=Storage.prototype.setItem;
  const localStorage=new Storage(),sessionStorage=new Storage();localStorage.setItem(KEY,JSON.stringify([{id:'local-only'}]));
  if(startingData)for(const [key,value] of Object.entries(startingData))localStorage.setItem(key,JSON.stringify(value));
  if(localSettings)localStorage.setItem('blacksmith-internal-items-v1',JSON.stringify(localSettings));
@@ -15,24 +16,39 @@ async function fixture({fail=false,afterAdd,automatic=false,startupDefaults=fals
  if(missingState)localStorage.setItem(META,JSON.stringify({revision:'old',storage:'indexeddb-v1'}));
  if(storedState){states.set('fake-owner',{account:'fake-owner',revision:'old',base:JSON.stringify(baselineData||{[KEY]:[{id:'local-only'}]})});localStorage.setItem(META,JSON.stringify({revision:'old',storage:'indexeddb-v1'}));}
  if(legacySnapshot)localStorage.setItem('blacksmith-before-auto-sync-v1',JSON.stringify(backup([{id:'legacy-safety'}])));enforceQuota=true;
- const indexedDB={open(){const req={};setImmediate(()=>{if(fail){req.onerror?.();return}req.result={close(){},transaction(name){const target=name==='sync-state'?states:records;const tx={objectStore(){return {add(record){target.set(record.id,structuredClone(record));afterAdd?.(localStorage);setImmediate(()=>tx.oncomplete?.())},put(record){setImmediate(()=>{beforeStateWrite?.(localStorage);if(stateWriteFails){tx.onerror?.();return;}target.set(record.account,structuredClone(record));tx.oncomplete?.()})},get(id){const r={};setImmediate(()=>{r.result=target.get(id);if(corruptRecoveryRead&&name==='copies'&&r.result)r.result={...r.result,json:'corrupted'};r.onsuccess?.()});return r},getAll(){const r={};setImmediate(()=>{r.result=[...target.values()];r.onsuccess?.()});return r}}}};return tx}};req.onsuccess?.()});return req}};
+ const indexedDB={open(){const req={};setImmediate(()=>{if(fail){req.onerror?.();return}req.result={close(){},transaction(name){const target=name==='sync-state'?states:records;const tx={objectStore(){return {add(record){target.set(record.id,structuredClone(record));afterAdd?.({setItem:(key,value)=>externalWrite.call(localStorage,key,value)});setImmediate(()=>tx.oncomplete?.())},put(record){setImmediate(()=>{beforeStateWrite?.({setItem:(key,value)=>externalWrite.call(localStorage,key,value)});if(stateWriteFails){tx.onerror?.();return;}target.set(record.account,structuredClone(record));tx.oncomplete?.()})},get(id){const r={};setImmediate(()=>{r.result=target.get(id);if(corruptRecoveryRead&&name==='copies'&&r.result)r.result={...r.result,json:'corrupted'};r.onsuccess?.()});return r},getAll(){const r={};setImmediate(()=>{r.result=[...target.values()];r.onsuccess?.()});return r}}}};return tx}};req.onsuccess?.()});return req}};
  const pageEvents={};const document={readyState:lateStartup?'loading':'complete',getElementById:id=>nodes.get(id),createElement:()=>new Element(),querySelector:()=>masthead,querySelectorAll:selector=>readOnlyPreview&&selector==='textarea'?[{value:'Sample pickup instructions',defaultValue:'',readOnly:true,matches:()=>false}]:[],head:new Element(),documentElement:{classList:{remove(){}}},addEventListener(name,fn){pageEvents[name]=fn},activeElement:null};
  const location={origin:'https://iamjericho.github.io',href:'https://iamjericho.github.io/Blacksmith_calculator/index.html',reload(){reloads++}};
- const window={blacksmithStaffMode:staff,BAuth:{initialStorage:startupDefaults?{accountId:wrongAccount?'other-account':'fake-owner',data:{[KEY]:persistedEdits?[{id:'unsynced-before-boot'}]:[{id:'local-only'}]}}:null,state:{token:'x'.repeat(40),account:{id:'fake-owner'}},hadLocalData:true,ready:Promise.resolve(),device:'fake'},indexedDB,addEventListener(){}};
+ const events={},navigator={onLine:!startOffline};
+ const window={blacksmithStaffMode:staff,BAuth:{initialStorage:startupDefaults?{accountId:wrongAccount?'other-account':'fake-owner',data:{[KEY]:persistedEdits?[{id:'unsynced-before-boot'}]:[{id:'local-only'}]}}:null,state:{token:'x'.repeat(40),account:{id:'fake-owner'}},hadLocalData:true,ready:Promise.resolve(),device:'fake'},indexedDB,addEventListener(name,fn){events[name]=fn}};
  window.validateBlacksmithBackup=validateBackup||((value)=>value);
- const context={window,document,location,localStorage,sessionStorage,Storage,indexedDB,crypto:require('node:crypto').webcrypto,navigator:{onLine:true},MutationObserver:class{observe(){}},setInterval(fn){poll=fn;},setTimeout,clearTimeout,AbortController,Blob,URL,Event,console,fetch:async(_,options)=>{if(options.method==='PUT')puts++;if(fetchCloud)return fetchCloud(options);if(editDuringFetch)localStorage.setItem(KEY,JSON.stringify([{id:'edited-during-fetch'}]));return {ok:true,status:200,json:async()=>({revision:'new',backup:backup([{id:'cloud-only'}])})}}};
+ const context={window,document,location,localStorage,sessionStorage,Storage,indexedDB,crypto:require('node:crypto').webcrypto,navigator,MutationObserver:class{observe(){}},setInterval(fn){poll=fn;},setTimeout,clearTimeout,AbortController,Blob,URL,Event,console,fetch:async(_,options)=>{if(options.method==='PUT')puts++;if(fetchCloud)return fetchCloud(options);if(editDuringFetch)localStorage.setItem(KEY,JSON.stringify([{id:'edited-during-fetch'}]));return {ok:true,status:200,json:async()=>({revision:'new',backup:backup([{id:'cloud-only'}])})}}};
  vm.runInNewContext(fs.readFileSync(__dirname+'/../app-sync.js','utf8'),context);if(lateStartup){localStorage.setItem('blacksmith-internal-items-v1',JSON.stringify({craftingOrdersProjectionVersion:1,items:{}}));pageEvents.DOMContentLoaded();}for(let i=0;i<12;i++)await new Promise(setImmediate);
- return {nodes,records,states,localStorage,poll,get reloads(){return reloads},get puts(){return puts},async load(){await nodes.get('loadCloudSync').click();for(let i=0;i<8;i++)await new Promise(setImmediate)}};
+ return {nodes,records,states,localStorage,poll,async setOnline(value){navigator.onLine=value;await events[value?'online':'offline']?.();},foreground:pageEvents.visibilitychange,get reloads(){return reloads},get puts(){return puts},async load(){await nodes.get('loadCloudSync').click();for(let i=0;i<8;i++)await new Promise(setImmediate)}};
 }
 test('failed durable backup blocks replacement and upload',async()=>{const f=await fixture({fail:true});await f.load();assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'local-only'}]);assert.equal(f.reloads,0);assert.equal(f.puts,0);assert.match(f.nodes.get('cloudSyncStatus').textContent,/recovery storage/i)});
-test('manual cloud load retains exact local copy before replacing it',async()=>{const f=await fixture();await f.load();assert.equal(f.reloads,1);assert.equal(f.puts,0);assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'cloud-only'}]);const records=[...f.records.values()];assert.equal(records.length,1);assert.deepEqual(JSON.parse(records[0].json).data[KEY],[{id:'local-only'}]);assert.equal(records[0].account,'fake-owner')});
-test('edits made during recovery storage are retained and stop replacement',async()=>{const f=await fixture({afterAdd:storage=>storage.setItem(KEY,JSON.stringify([{id:'new-edit'}]))});await f.load();assert.equal(f.reloads,0);assert.equal(f.puts,0);assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'new-edit'}]);assert.match(f.nodes.get('cloudSyncStatus').textContent,/Local data changed/)});
+test('opening with a different cloud copy retains the exact local data before replacing it',async()=>{const f=await fixture();assert.equal(f.reloads,1);assert.equal(f.puts,0);assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'cloud-only'}]);const records=[...f.records.values()];assert.equal(records.length,1);assert.deepEqual(JSON.parse(records[0].json).data[KEY],[{id:'local-only'}]);assert.equal(records[0].account,'fake-owner')});
+test('edits made during recovery storage are retained and stop replacement',async()=>{let orders=[{id:'local-only'}];const f=await fixture({fetchCloud:async()=>({ok:true,status:200,json:async()=>({revision:'new',backup:backup(orders)})}),afterAdd:storage=>storage.setItem(KEY,JSON.stringify([{id:'new-edit'}]))});orders=[{id:'cloud-only'}];await f.load();assert.equal(f.reloads,0);assert.equal(f.puts,0);assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'new-edit'}]);assert.match(f.nodes.get('cloudSyncStatus').textContent,/Local data changed/)});
 test('automatic cloud updates also retain a recovery copy',async()=>{const f=await fixture({automatic:true});assert.equal(f.reloads,1);assert.equal(f.records.size,1);assert.deepEqual(JSON.parse([...f.records.values()][0].json).data[KEY],[{id:'local-only'}]);assert.equal(f.puts,0)});
 
 test('startup-only changes after a restore do not create a staff conflict when cloud advances',async()=>{const f=await fixture({automatic:true,startupDefaults:true,staff:true});assert.equal(f.reloads,1);assert.equal(f.puts,0);assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'cloud-only'}]);assert.equal(f.records.size,1);assert.deepEqual(JSON.parse([...f.records.values()][0].json).data['blacksmith-occupied-pickup-locations-v1'],['C|11']);});
-test('genuine unsynced data from before page startup still conflicts',async()=>{const f=await fixture({automatic:true,startupDefaults:true,persistedEdits:true,staff:true});assert.equal(f.reloads,0);assert.equal(f.puts,0);assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'unsynced-before-boot'}]);assert.match(f.nodes.get('cloudSyncStatus').textContent,/Cloud and local data differ/);});
-test('edits during cloud checking still conflict instead of being replaced',async()=>{const f=await fixture({automatic:true,startupDefaults:true,editDuringFetch:true,staff:true});assert.equal(f.reloads,0);assert.equal(f.puts,0);assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'edited-during-fetch'}]);assert.match(f.nodes.get('cloudSyncStatus').textContent,/Cloud and local data differ/);});
-test('startup baseline from another account cannot authorize replacement',async()=>{const f=await fixture({automatic:true,startupDefaults:true,wrongAccount:true,staff:true});assert.equal(f.reloads,0);assert.equal(f.puts,0);assert.match(f.nodes.get('cloudSyncStatus').textContent,/Cloud and local data differ/);});
+test('existing local differences are retained in recovery and the cloud wins on open',async()=>{
+ const f=await fixture({automatic:true,startupDefaults:true,persistedEdits:true,staff:true});
+ assert.equal(f.reloads,1);
+ assert.equal(f.puts,0);
+ assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'cloud-only'}]);
+ assert.deepEqual(JSON.parse([...f.records.values()][0].json).data[KEY],[{id:'unsynced-before-boot'}]);
+});
+
+test('edits during a cloud check are blocked',async()=>{
+ const f=await fixture({automatic:true,editDuringFetch:true});
+ assert.equal(f.reloads,0);
+ assert.equal(f.puts,0);
+ assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'local-only'}]);
+});
+
+
+
 test('startup recovery also fails closed if the recovery write fails',async()=>{const f=await fixture({automatic:true,startupDefaults:true,staff:true,fail:true});assert.equal(f.reloads,0);assert.equal(f.puts,0);assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'local-only'}]);assert.match(f.nodes.get('cloudSyncStatus').textContent,/recovery storage/i);});
 
 test('early baseline is captured inside the signed-in account storage namespace',()=>{
@@ -48,7 +64,7 @@ test('early baseline is captured inside the signed-in account storage namespace'
 test('sync waits for remaining startup scripts before capturing derived state',async()=>{const f=await fixture({automatic:true,startupDefaults:true,staff:true,lateStartup:true});assert.equal(f.reloads,1);assert.equal(f.puts,0);assert.equal(f.records.size,1);assert.equal(JSON.parse([...f.records.values()][0].json).data['blacksmith-internal-items-v1'].craftingOrdersProjectionVersion,1);});
 
 test('full comparison metadata is stored outside localStorage under quota pressure',async()=>{const f=await fixture({automatic:true,rejectLargeMeta:true});assert.equal(f.reloads,1);assert.equal(f.puts,0);const hint=JSON.parse(f.localStorage.getItem(META));assert.equal(Object.hasOwn(hint,'base'),false);assert.equal(hint.storage,'indexeddb-v1');assert.ok(f.states.get('fake-owner').base.includes('cloud-only'));});
-test('legacy automatic backup is preserved in recovery storage before removal',async()=>{const f=await fixture({legacySnapshot:true});assert.equal(f.localStorage.getItem('blacksmith-before-auto-sync-v1'),null);const migrated=[...f.records.values()].find(r=>r.label==='Migrated automatic recovery copy');assert.deepEqual(JSON.parse(migrated.json).data[KEY],[{id:'legacy-safety'}]);assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'local-only'}]);assert.equal(f.puts,0);});
+test('legacy automatic backup is preserved in recovery storage before removal',async()=>{const f=await fixture({legacySnapshot:true});assert.equal(f.localStorage.getItem('blacksmith-before-auto-sync-v1'),null);const migrated=[...f.records.values()].find(r=>r.label==='Migrated automatic recovery copy');assert.deepEqual(JSON.parse(migrated.json).data[KEY],[{id:'legacy-safety'}]);assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'cloud-only'}]);assert.equal(f.puts,0);});
 test('failed comparison migration preserves the original metadata and legacy backup',async()=>{const f=await fixture({automatic:true,legacySnapshot:true,stateWriteFails:true});assert.equal(f.reloads,0);assert.equal(f.puts,0);assert.equal(JSON.parse(f.localStorage.getItem(META)).revision,'old');assert.ok(f.localStorage.getItem('blacksmith-before-auto-sync-v1'));assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'local-only'}]);assert.match(f.nodes.get('cloudSyncStatus').textContent,/comparison state could not be saved/);});
 
 test('a new page hydrates its full comparison baseline from IndexedDB',async()=>{const f=await fixture({storedState:true,rejectLargeMeta:true});assert.equal(f.reloads,1);assert.equal(f.puts,0);assert.equal(Object.hasOwn(JSON.parse(f.localStorage.getItem(META)),'base'),false);assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'cloud-only'}]);});
@@ -85,20 +101,31 @@ test('automatic sync rechecks a transient service failure and resumes when copie
  assert.equal(f.reloads,0);
 });
 
-test('automatic retry still pauses for different local and remote data',async()=>{
+test('a browser that reports online still blocks edits during an upstream outage',async()=>{
  let calls=0;
- const f=await fixture({staff:true,storedState:true,fetchCloud:async()=>{
-  if(++calls===1)throw new TypeError('Load failed');
-  return {ok:true,status:200,json:async()=>({revision:'new',backup:backup([{id:'cloud-only'}])})};
- },afterAdd:storage=>storage.setItem(KEY,JSON.stringify([{id:'new-edit'}]))});
- f.localStorage.setItem(KEY,JSON.stringify([{id:'local-edit'}]));
+ const f=await fixture({storedState:true,fetchCloud:async()=>{
+  if(++calls===1)return {ok:false,status:503,json:async()=>({error:'Unavailable'})};
+  return {ok:true,status:200,json:async()=>({revision:'old',backup:backup([{id:'cloud-only'}])})};
+ }});
+ assert.throws(()=>f.localStorage.setItem(KEY,'[]'),/Changes are blocked/);
+ assert.throws(()=>f.localStorage.removeItem(KEY),/Changes are blocked/);
  await f.poll();
- assert.match(f.nodes.get('cloudSyncStatus').textContent,/Cloud and local data differ/);
- await f.poll();
- assert.equal(calls,2);
  assert.equal(f.puts,0);
- assert.equal(f.reloads,0);
- assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'local-edit'}]);
+ assert.equal(f.reloads,1);
+ assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'cloud-only'}]);
+});
+
+test('going offline prevents writes and reconnect loads a newer copy without uploading',async()=>{
+ let cloud={revision:'old',backup:backup([{id:'local-only'}])};
+ const f=await fixture({storedState:true,fetchCloud:async()=>({ok:true,status:200,json:async()=>cloud})});
+ await f.setOnline(false);
+ assert.throws(()=>f.localStorage.setItem(KEY,'[]'),/Changes are blocked/);
+ assert.equal(JSON.parse(f.localStorage.getItem(KEY))[0].id,'local-only');
+ cloud={revision:'new',backup:backup([{id:'cloud-only'}])};
+ await f.setOnline(true);
+ assert.equal(f.reloads,1);
+ assert.equal(f.puts,0);
+ assert.equal(JSON.parse(f.localStorage.getItem(KEY))[0].id,'cloud-only');
 });
 
 test('failed restore metadata write keeps a newer local edit and pauses future startup',async()=>{
@@ -139,13 +166,6 @@ test('a crafting projection persisted on an untouched phone does not block a new
  assert.equal(f.puts,0);
  assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'cloud-only'}]);
 });
-test('a real setting change still pauses automatic catch-up even with a crafting projection',async()=>{
- const f=await fixture({storedState:true,localSettings:{craftingOrdersProjectionVersion:1,items:{},offlinePickupLocations:['A|11']}});
- assert.equal(f.reloads,0);
- assert.equal(f.puts,0);
- assert.match(f.nodes.get('cloudSyncStatus').textContent,/Different sections: .*Shop settings/);
- assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),[{id:'local-only'}]);
-});
 
 test('a newer backup already containing this device’s order, settings, and occupancy edits can load',async()=>{
  const settings='blacksmith-internal-items-v1',rooms='blacksmith-occupied-pickup-locations-v1';
@@ -162,18 +182,6 @@ test('a newer backup already containing this device’s order, settings, and occ
  assert.deepEqual(JSON.parse([...f.records.values()][0].json).data,local);
 });
 
-test('a different value for the same outside PIN still pauses catch-up',async()=>{
- const settings='blacksmith-internal-items-v1';
- const local={[KEY]:[{id:'old'}],[settings]:{outsidePickupPins:{'C|11':'1111'}}};
- const cloud={[KEY]:[{id:'new'}],[settings]:{outsidePickupPins:{'C|11':'2222'}}};
- const f=await fixture({storedState:true,startingData:local,baselineData:{[KEY]:local[KEY]},fetchCloud:async()=>({
-  ok:true,status:200,json:async()=>({revision:'new',backup:{...backup([]),data:cloud}})
- })});
- assert.equal(f.reloads,0);
- assert.equal(f.puts,0);
- assert.match(f.nodes.get('cloudSyncStatus').textContent,/Cloud and local data differ/);
- assert.deepEqual(JSON.parse(f.localStorage.getItem(settings)),local[settings]);
-});
 
 test('conflict details identify order fields and rooms without printing private values',async()=>{
  const settings='blacksmith-internal-items-v1',rooms='blacksmith-occupied-pickup-locations-v1';
@@ -181,9 +189,13 @@ test('conflict details identify order fields and rooms without printing private 
  const baseline={[KEY]:[order],[settings]:{outsidePickupPins:{'C|11':'1000'}},[rooms]:[]};
  const local={[KEY]:[{...order,privateNotes:'private local text'}],[settings]:{outsidePickupPins:{'C|11':'1111'}},[rooms]:[]};
  const cloud={[KEY]:[order],[settings]:{outsidePickupPins:{'C|11':'2222'}},[rooms]:['C|12']};
- const f=await fixture({storedState:true,startingData:local,baselineData:baseline,fetchCloud:async()=>({
-  ok:true,status:200,json:async()=>({revision:'new',backup:{...backup([]),data:cloud}})
+ let latest={revision:'old',backup:{...backup([]),data:baseline}};
+ const f=await fixture({storedState:true,startingData:baseline,baselineData:baseline,fetchCloud:async()=>({
+  ok:true,status:200,json:async()=>latest
  })});
+ for(const [key,value] of Object.entries(local))f.localStorage.setItem(key,JSON.stringify(value));
+ latest={revision:'new',backup:{...backup([]),data:cloud}};
+ await f.foreground();
  const panel=f.nodes.get('cloudSyncStatus').siblings.find(node=>node.id==='cloudSyncDifferences');
  assert.equal(panel.hidden,false);
  const text=node=>[node.textContent,...node.children.map(text)].join(' ');
@@ -210,9 +222,13 @@ test('zero versus omitted packed quantities do not block cloud catch-up',async()
 
 test('different packed quantities remain protected and are shown item by item',async()=>{
  const order=qty=>({id:'sample',packedItems:{'tier1|Gas Mask':qty}});
- const f=await fixture({storedState:true,startingData:{[KEY]:[order(2)]},baselineData:{[KEY]:[order(1)]},fetchCloud:async()=>({
-  ok:true,status:200,json:async()=>({revision:'new',backup:backup([order(3)])})
+ let latest={revision:'old',backup:backup([order(1)])};
+ const f=await fixture({storedState:true,startingData:{[KEY]:[order(1)]},fetchCloud:async()=>({
+  ok:true,status:200,json:async()=>latest
  })});
+ f.localStorage.setItem(KEY,JSON.stringify([order(2)]));
+ latest={revision:'new',backup:backup([order(3)])};
+ await f.foreground();
  assert.equal(f.reloads,0);
  assert.equal(f.puts,0);
  const panel=f.nodes.get('cloudSyncStatus').siblings.find(node=>node.id==='cloudSyncDifferences');
