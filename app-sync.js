@@ -18,12 +18,22 @@
 
   function canonical(value){if(Array.isArray(value))return '['+value.map(canonical).join(',')+']';if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+canonical(value[key])).join(',')+'}';return JSON.stringify(value);}
   function snapshot(){const data={};for(const key of keys){const raw=localStorage.getItem(key);if(raw!==null)data[key]=JSON.parse(raw);}return {format:'blacksmith-data',version:1,savedAt:new Date().toISOString(),data};}
-  const settingsKey='blacksmith-internal-items-v1';
+  const settingsKey='blacksmith-internal-items-v1',ordersKey='blacksmith-ready-orders-v1';
   let comparisonBase=null,comparisonBaseValue=null;
   function comparableData(data){
+    const comparable={...data};
+    if(Array.isArray(data[ordersKey]))comparable[ordersKey]=data[ordersKey].map(order=>{
+      const packed=order?.packedItems;
+      if(!packed||typeof packed!=='object'||Array.isArray(packed))return order;
+      const copy={...order};
+      const entries=Object.entries(packed).filter(([,count])=>count!==0);
+      if(entries.length)copy.packedItems=Object.fromEntries(entries);
+      else delete copy.packedItems;
+      return copy;
+    });
     const settings=data[settingsKey];
-    if(!settings||typeof settings!=='object'||Array.isArray(settings))return data;
-    const comparable={...data},prefs={...settings};
+    if(!settings||typeof settings!=='object'||Array.isArray(settings))return comparable;
+    const prefs={...settings};
     // The crafting report rebuilds these values from active orders.
     if(prefs.craftingOrdersProjectionVersion===1){
       delete prefs.items;
@@ -54,7 +64,7 @@
     const base=JSON.parse(meta.base),local=snapshot().data;
     const equal=(a,b)=>canonical(a)===canonical(b);
     const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
-    const ordersKey='blacksmith-ready-orders-v1',occupiedKey='blacksmith-occupied-pickup-locations-v1';
+    const occupiedKey='blacksmith-occupied-pickup-locations-v1';
 
     function includesChanges(previous,current,cloud,path){
       if(equal(previous,current)||equal(current,cloud))return true;
@@ -72,7 +82,14 @@
         const localOrder=[...after.keys()].filter(id=>remote.has(id));
         if(!equal(localOrder,[...remote.keys()].filter(id=>after.has(id))))return false;
         return [...new Set([...before.keys(),...after.keys()])]
-          .every(id=>equal(before.get(id),after.get(id))||equal(after.get(id),remote.get(id)));
+          .every(id=>{
+            const x=before.get(id),y=after.get(id),z=remote.get(id);
+            if(path!==ordersKey||!x||!y||!z)return equal(x,y)||equal(y,z);
+            // Prove that the newer order already contains each local field change.
+            // Packing entries can be compared separately because each key is one catalog item.
+            const unpack=order=>({...order,packedItems:order.packedItems||{}});
+            return includesChanges(unpack(x),unpack(y),unpack(z),path+'.order');
+          });
       }
       if(path===occupiedKey&&[previous,current,cloud].every(value=>value===undefined||Array.isArray(value)&&value.every(item=>typeof item==='string'))){
         const before=new Set(previous),after=new Set(current),remote=new Set(cloud);
@@ -253,7 +270,7 @@
       outsidePickupFaceToFace:'Outside-room face-to-face setting',offlinePickupLocations:'Offline pickup locations',
       outsideOrderLocations:'Outside-order locations',materialUsage:'Material usage records',analyticsCraftingDates:'Crafting date',
       name:'Customer',orderName:'Saved customer name',items:'Items',privateNotes:'Private notes',pin:'Pickup PIN',
-      workStatus:'Order status',paid:'Payment received',fulfilled:'Pickup or delivery completed'
+      packedItems:'Packed items',workStatus:'Order status',paid:'Payment received',fulfilled:'Pickup or delivery completed'
     })[key]||key.replace(/([a-z])([A-Z])/g,'$1 $2');
     const roomLabel=key=>/^[A-Z]\|\d+$/i.test(key)?key.replace('|',''):key;
 
@@ -276,7 +293,17 @@
         const name=(x||y)?.orderName||(x||y)?.name;
         const title=(name&&!/^<@!?\d+>$/.test(name)?name+' · ':'')+'Order '+String(id).slice(-12);
         const fields=x&&y?allKeys(x,y).filter(field=>!equal(x[field],y[field])).map(label).join(', '):'';
-        rows.push(row(title,x,y,saved.get(id),fields));
+        const previous=saved.get(id);
+        rows.push(row(title,x,y,previous,fields));
+        if(!x||!y||equal(x.packedItems,y.packedItems))continue;
+        const count=value=>Number.isSafeInteger(value)&&value>=0?String(value):value===undefined?'0':'Unknown';
+        for(const key of allKeys(x.packedItems,y.packedItems)){
+          const localCount=x.packedItems?.[key],cloudCount=y.packedItems?.[key],savedCount=previous?.packedItems?.[key];
+          if(equal(localCount,cloudCount))continue;
+          rows.push(title+' · Packed '+key.split('|').at(-1)+' · '+direction(localCount,cloudCount,savedCount)
+            +' · This device: '+count(localCount)+' · Cloud: '+count(cloudCount)
+            +(baseline?' · Last sync: '+count(savedCount):''));
+        }
       }
       if(!rows.length)rows.push(row('Order list or display sequence',a,b,before));
       return rows;

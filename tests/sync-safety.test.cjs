@@ -195,3 +195,27 @@ test('conflict details identify order fields and rooms without printing private 
  assert.equal(f.puts,0);
  assert.equal(f.reloads,0);
 });
+
+test('zero versus omitted packed quantities do not block cloud catch-up',async()=>{
+ const baseline={[KEY]:[{id:'existing'}]};
+ const local={[KEY]:[{id:'existing',packedItems:{'tier1|Gas Mask':0}}]};
+ const cloud={[KEY]:[{id:'existing',paid:true}]};
+ const f=await fixture({storedState:true,startingData:local,baselineData:baseline,fetchCloud:async()=>({
+  ok:true,status:200,json:async()=>({revision:'new',backup:{...backup([]),data:cloud}})
+ })});
+ assert.equal(f.reloads,1);
+ assert.equal(f.puts,0);
+ assert.deepEqual(JSON.parse(f.localStorage.getItem(KEY)),cloud[KEY]);
+});
+
+test('different packed quantities remain protected and are shown item by item',async()=>{
+ const order=qty=>({id:'sample',packedItems:{'tier1|Gas Mask':qty}});
+ const f=await fixture({storedState:true,startingData:{[KEY]:[order(2)]},baselineData:{[KEY]:[order(1)]},fetchCloud:async()=>({
+  ok:true,status:200,json:async()=>({revision:'new',backup:backup([order(3)])})
+ })});
+ assert.equal(f.reloads,0);
+ assert.equal(f.puts,0);
+ const panel=f.nodes.get('cloudSyncStatus').siblings.find(node=>node.id==='cloudSyncDifferences');
+ const text=node=>[node.textContent,...node.children.map(text)].join(' ');
+ assert.match(text(panel),/Packed Gas Mask · Both changed · This device: 2 · Cloud: 3 · Last sync: 1/);
+});

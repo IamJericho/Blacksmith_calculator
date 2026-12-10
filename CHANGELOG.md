@@ -2,6 +2,10 @@
 
 Dated, readable records for ChatGPT, Codex and the owner. This log begins with November 7, 2026; earlier repository commits remain the source for older changes. Current source may supersede a dated snapshot.
 
+## December 9, 2026 — compare packing quantities during cloud sync
+
+Sync treats an omitted packing count and zero as equivalent. Conflict details show the differing packed items and quantities. Pending publication. [Update details](docs/updates/2026-12-09-sync-differences.md#packing-counts)
+
 ## December 9, 2026 — cloud sync difference details
 
 Cloud conflicts now show the affected orders, settings and vaults, with the side that changed when a last-sync baseline is available. Pending publication. [Update details](docs/updates/2026-12-09-sync-differences.md)
