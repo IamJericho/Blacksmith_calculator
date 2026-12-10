@@ -231,8 +231,102 @@
   }
 
   function summary(backup){const data=backup?.data||{};return `${data['blacksmith-ready-orders-v1']?.length||0} Orders; ${Object.keys(data['blacksmith-material-inventory-v1']||{}).length} inventory entries`;}
-  function differenceSummary(){const local=comparableData(snapshot().data),cloud=comparableData(remote?.backup?.data||{}),labels=['Inventory','Shop settings and history','Orders','Outside-room occupancy','Restock settings'];return keys.filter(key=>canonical(local[key])!==canonical(cloud[key])).map(key=>labels[keys.indexOf(key)]).join(', ');}
-  function offer(){paused=true;connected=false;if(window.blacksmithStaffMode){get('cloudSyncChoices').hidden=true;status.textContent='Different sections: '+differenceSummary()+'. Cloud and local data differ. Your local changes are retained. Use Load latest cloud data to keep a recovery copy and recover this device.';return;}get('cloudSyncChoices').hidden=false;get('cloudSyncComparison').textContent='Cloud: '+summary(remote.backup)+'. This device: '+summary(snapshot())+'. Choose which complete copy to keep. A verified recovery copy is kept in this browser before replacement, and a download is started.';get('uploadCloudSync').textContent=remote.backup?'Download cloud safety backup & replace with this device':'Initialize private cloud from this device';status.textContent=remote.backup?'Cloud and local data differ. Different sections: '+differenceSummary()+'. Neither copy has been overwritten.':'Cloud storage is empty. Verify local data before initializing it.';}
+  const sectionLabels=['Inventory','Shop settings and history','Orders','Outside-room occupancy','Restock settings'];
+  const diffPanel=document.createElement('details');
+  diffPanel.id='cloudSyncDifferences';
+  diffPanel.hidden=true;
+  const diffTitle=document.createElement('summary');
+  diffTitle.textContent='What is out of sync?';
+  const diffContent=document.createElement('div');
+  diffPanel.append(diffTitle,diffContent);
+  status.after(diffPanel);
+
+  function describeDifferences(){
+    const local=comparableData(snapshot().data),cloud=comparableData(remote?.backup?.data||{});
+    let baseline=null;
+    try{if(meta.base)baseline=comparableData(JSON.parse(meta.base));}catch(_){}
+    const equal=(a,b)=>canonical(a)===canonical(b);
+    const object=value=>value&&typeof value==='object'&&!Array.isArray(value);
+    const allKeys=(...values)=>[...new Set(values.flatMap(value=>object(value)?Object.keys(value):[]))];
+    const label=key=>({
+      orderHistory:'Order History',outsidePickupPins:'Outside-room PIN',outsidePickupTradeTypes:'Outside-room trade type',
+      outsidePickupFaceToFace:'Outside-room face-to-face setting',offlinePickupLocations:'Offline pickup locations',
+      outsideOrderLocations:'Outside-order locations',materialUsage:'Material usage records',analyticsCraftingDates:'Crafting date',
+      name:'Customer',orderName:'Saved customer name',items:'Items',privateNotes:'Private notes',pin:'Pickup PIN',
+      workStatus:'Order status',paid:'Payment received',fulfilled:'Pickup or delivery completed'
+    })[key]||key.replace(/([a-z])([A-Z])/g,'$1 $2');
+    const roomLabel=key=>/^[A-Z]\|\d+$/i.test(key)?key.replace('|',''):key;
+
+    function direction(a,b,before){
+      if(!baseline)return 'No last-sync baseline';
+      if(equal(a,before))return 'Cloud changed';
+      if(equal(b,before))return 'This device changed';
+      return 'Both changed';
+    }
+    function row(title,a,b,before,extra=''){
+      const presence=a===undefined?' · Cloud only':b===undefined?' · This device only':'';
+      return title+' · '+direction(a,b,before)+presence+(extra?' · '+extra:'');
+    }
+    function orders(a,b,before){
+      const index=value=>new Map((Array.isArray(value)?value:[]).map((order,i)=>[order?.id||'entry '+(i+1),order]));
+      const left=index(a),right=index(b),saved=index(before),rows=[];
+      for(const id of new Set([...left.keys(),...right.keys()])){
+        const x=left.get(id),y=right.get(id);
+        if(equal(x,y))continue;
+        const name=(x||y)?.orderName||(x||y)?.name;
+        const title=(name&&!/^<@!?\d+>$/.test(name)?name+' · ':'')+'Order '+String(id).slice(-12);
+        const fields=x&&y?allKeys(x,y).filter(field=>!equal(x[field],y[field])).map(label).join(', '):'';
+        rows.push(row(title,x,y,saved.get(id),fields));
+      }
+      if(!rows.length)rows.push(row('Order list or display sequence',a,b,before));
+      return rows;
+    }
+    function membership(a,b,before){
+      const entries=value=>Array.isArray(value)?value.filter(key=>typeof key==='string'):[];
+      const left=new Set(entries(a)),right=new Set(entries(b)),saved=new Set(entries(before));
+      return [...new Set([...left,...right])].filter(key=>left.has(key)!==right.has(key))
+        .map(key=>row('Vault '+roomLabel(key),left.has(key),right.has(key),saved.has(key),left.has(key)?'Occupied on this device':'Occupied in cloud'));
+    }
+    return keys.flatMap((key,i)=>{
+      const a=local[key],b=cloud[key],before=baseline?.[key];
+      if(equal(a,b))return [];
+      let rows;
+      if(i===2)rows=orders(a,b,before);
+      else if(i===3)rows=membership(a,b,before);
+      else rows=allKeys(a,b).flatMap(field=>{
+        const x=a?.[field],y=b?.[field],old=before?.[field];
+        if(equal(x,y))return [];
+        if(field==='orderHistory')return orders(x,y,old).map(text=>'History · '+text);
+        if(object(x)||object(y))return allKeys(x,y).filter(id=>!equal(x?.[id],y?.[id]))
+          .map(id=>row(label(field)+' · '+roomLabel(id),x?.[id],y?.[id],old?.[id]));
+        return [row(label(field),x,y,old)];
+      });
+      return [{title:sectionLabels[i],rows:rows.length?rows:[row(sectionLabels[i],a,b,before)]}];
+    });
+  }
+  function showDifferences(){
+    diffContent.replaceChildren();
+    diffPanel.hidden=!remote?.backup;
+    if(diffPanel.hidden)return '';
+    const groups=describeDifferences();
+    const note=document.createElement('p');
+    note.className='note';
+    note.textContent='Compared with the last successful sync. Values such as PINs, notes, and order details are hidden.';
+    diffContent.append(note);
+    for(const {title,rows} of groups){
+      const heading=document.createElement('h4'),list=document.createElement('ul');
+      heading.textContent=title+' ('+rows.length+')';
+      for(const text of rows.slice(0,100)){
+        const item=document.createElement('li');item.textContent=text;list.append(item);
+      }
+      if(rows.length>100){
+        const item=document.createElement('li');item.textContent=(rows.length-100)+' additional differences';list.append(item);
+      }
+      diffContent.append(heading,list);
+    }
+    return groups.map(group=>group.title).join(', ');
+  }
+  function offer(){paused=true;connected=false;const differences=showDifferences();if(window.blacksmithStaffMode){get('cloudSyncChoices').hidden=true;status.textContent='Different sections: '+differences+'. Cloud and local data differ. Your local changes are retained. Use Load latest cloud data to keep a recovery copy and recover this device.';return;}get('cloudSyncChoices').hidden=false;get('cloudSyncComparison').textContent='Cloud: '+summary(remote.backup)+'. This device: '+summary(snapshot())+'. Choose which complete copy to keep. A verified recovery copy is kept in this browser before replacement, and a download is started.';get('uploadCloudSync').textContent=remote.backup?'Download cloud safety backup & replace with this device':'Initialize private cloud from this device';status.textContent=remote.backup?'Cloud and local data differ. Different sections: '+differences+'. Neither copy has been overwritten.':'Cloud storage is empty. Verify local data before initializing it.';}
   async function replaceLocalWithCloud(latest,baseline){
     const previousMeta=meta,changes=[];
     localStorage.setItem(metaKey,JSON.stringify({storage:'restore-in-progress',lastSavedAt:meta.lastSavedAt}));
@@ -293,7 +387,7 @@
     applying=true;try{originalSet.call(localStorage,'blacksmith-ready-orders-v1',JSON.stringify(merged['blacksmith-ready-orders-v1']||[]));meta={...meta,revision:latest.revision,base:canonical(latest.backup.data)};await remember();remote=latest;window.dispatchEvent(new Event('blacksmith-courier-delivery-updated'));}finally{applying=false;}
     status.textContent='Courier delivery status updated.';return true;
   }
-  async function connect({automatic=false}={}){if(busy)return;busy=true;try{if(location.origin!=='https://iamjericho.github.io')throw Error('Use your production GitHub Pages site for cloud sync. Local file backups still work here.');if(token.length<32)throw Error('Enter the sync access key configured in Cloudflare.');status.textContent='Checking private cloud data…';remote=await request();if(remote.backup)window.validateBlacksmithBackup(remote.backup);if((window.blacksmithStaffMode||!window.BAuth.hadLocalData)&&!meta.base&&remote.backup){await applyCloud();return;}await mergeCourierUpdates(remote);const local=snapshot(),same=remote.backup&&canonical(comparableData(local.data))===canonical(comparableData(remote.backup.data));if(same){meta={...meta,revision:remote.revision,base:canonical(remote.backup.data)};await remember();connected=true;paused=false;status.textContent='Cloud connected. Automatic saving is enabled.';get('cloudSyncChoices').hidden=true;}else if(remote.backup&&meta.revision===remote.revision){connected=true;paused=false;get('cloudSyncChoices').hidden=true;status.textContent='Cloud connected. Saving local changes…';schedule();}else if(canReceiveCloud(remote)){if(automatic){connected=true;paused=false;if(!await receiveLatest(remote))offer();}else await applyCloud();}else offer();}catch(error){connected=false;paused=true;status.textContent=syncErrorMessage(error);}finally{busy=false;updateBadge();}}
+  async function connect({automatic=false}={}){if(busy)return;busy=true;try{if(location.origin!=='https://iamjericho.github.io')throw Error('Use your production GitHub Pages site for cloud sync. Local file backups still work here.');if(token.length<32)throw Error('Enter the sync access key configured in Cloudflare.');diffPanel.hidden=true;status.textContent='Checking private cloud data…';remote=await request();if(remote.backup)window.validateBlacksmithBackup(remote.backup);if((window.blacksmithStaffMode||!window.BAuth.hadLocalData)&&!meta.base&&remote.backup){await applyCloud();return;}await mergeCourierUpdates(remote);const local=snapshot(),same=remote.backup&&canonical(comparableData(local.data))===canonical(comparableData(remote.backup.data));if(same){meta={...meta,revision:remote.revision,base:canonical(remote.backup.data)};await remember();connected=true;paused=false;status.textContent='Cloud connected. Automatic saving is enabled.';get('cloudSyncChoices').hidden=true;}else if(remote.backup&&meta.revision===remote.revision){connected=true;paused=false;get('cloudSyncChoices').hidden=true;status.textContent='Cloud connected. Saving local changes…';schedule();}else if(canReceiveCloud(remote)){if(automatic){connected=true;paused=false;if(!await receiveLatest(remote))offer();}else await applyCloud();}else offer();}catch(error){connected=false;paused=true;status.textContent=syncErrorMessage(error);}finally{busy=false;updateBadge();}}
   async function save(){if(!connected||paused)return;if(busy){timer=setTimeout(()=>{timer=null;save();},300);return;}busy=true;let saved=null;try{const latest=await request();if(latest.revision!==meta.revision){if(await receiveLatest(latest))return;if(!await mergeCourierUpdates(latest)){remote=latest;offer();return;}}const local=snapshot();saved=canonical(local.data);if(localMatchesBase()){status.textContent='Cloud up to date.';return;}status.textContent='Saving private cloud data…';const result=await request('PUT',{revision:meta.revision??null,backup:local});meta={revision:result.revision,base:saved,lastSavedAt:new Date().toISOString()};await remember();remote={revision:result.revision,backup:local};status.textContent='Cloud saved at '+new Date().toLocaleTimeString();}catch(error){paused=true;status.textContent=syncErrorMessage(error)+' Local data and file backups remain available.';}finally{busy=false;if(connected&&!paused&&saved&&canonical(snapshot().data)!==saved)schedule();updateBadge();}}
   function schedule(){if(!connected||paused||applying||localMatchesBase())return;clearTimeout(timer);timer=null;status.textContent='Local changes waiting to sync…';timer=setTimeout(()=>{timer=null;save();},2000);updateBadge();}
   const originalSet=Storage.prototype.setItem,originalRemove=Storage.prototype.removeItem;
@@ -303,7 +397,7 @@
   get('saveCloudSync').addEventListener('click',()=>{clearTimeout(timer);timer=null;if(paused||!connected){status.textContent='Connect cloud before saving.';return;}save();});
   get('loadCloudSync').addEventListener('click',async()=>{
     if(busy){status.textContent='Cloud sync is busy. Wait for it to finish, then tap Load latest cloud data again.';return;}
-    clearTimeout(timer);timer=null;connected=false;paused=true;reconnectOnReturn=false;busy=true;get('loadCloudSync').disabled=true;
+    clearTimeout(timer);timer=null;connected=false;paused=true;reconnectOnReturn=false;busy=true;diffPanel.hidden=true;get('loadCloudSync').disabled=true;
     try{
       if(location.origin!=='https://iamjericho.github.io')throw Error('Open your production GitHub Pages site to load cloud data.');
       token=get('cloudSyncKey').value.trim()||token;if(token.length<32)throw Error('Enter your sync access key, then tap Load latest cloud data. You do not need to connect first.');

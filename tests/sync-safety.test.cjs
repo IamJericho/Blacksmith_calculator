@@ -10,7 +10,7 @@ async function fixture({fail=false,afterAdd,automatic=false,startupDefaults=fals
  if(automatic)localStorage.setItem(META,JSON.stringify({revision:'old',base:JSON.stringify({[KEY]:[{id:'local-only'}]})}));
  if(startupDefaults)localStorage.setItem('blacksmith-occupied-pickup-locations-v1',JSON.stringify(['C|11']));
  if(persistedEdits)localStorage.setItem(KEY,JSON.stringify([{id:'unsynced-before-boot'}]));
- const nodes=new Map();class Element{constructor(){this.events={};this.children=[];this.dataset={};this.textContent='';this.value='';this.checked=false;this.hidden=false;this.style={}}set innerHTML(v){for(const match of v.matchAll(/id="([^"]+)"/g))nodes.set(match[1],new Element())}append(...v){this.children.push(...v)}prepend(...v){this.children.unshift(...v)}after(){}replaceWith(){}replaceChildren(){this.children=[]}setAttribute(k,v){this[k]=v}querySelector(){return new Element()}addEventListener(k,f){this.events[k]=f}matches(){return false}click(){return this.events.click?.({})}focus(){}}
+ const nodes=new Map();class Element{constructor(){this.events={};this.children=[];this.dataset={};this.textContent='';this.value='';this.checked=false;this.hidden=false;this.style={}}set innerHTML(v){for(const match of v.matchAll(/id="([^"]+)"/g))nodes.set(match[1],new Element())}append(...v){this.children.push(...v)}prepend(...v){this.children.unshift(...v)}after(...nodes){this.siblings=[...(this.siblings||[]),...nodes];}replaceWith(){}replaceChildren(){this.children=[]}setAttribute(k,v){this[k]=v}querySelector(){return new Element()}addEventListener(k,f){this.events[k]=f}matches(){return false}click(){return this.events.click?.({})}focus(){}}
  nodes.set('dataStoragePanel',new Element());const masthead=new Element();let reloads=0,puts=0,poll;
  if(missingState)localStorage.setItem(META,JSON.stringify({revision:'old',storage:'indexeddb-v1'}));
  if(storedState){states.set('fake-owner',{account:'fake-owner',revision:'old',base:JSON.stringify(baselineData||{[KEY]:[{id:'local-only'}]})});localStorage.setItem(META,JSON.stringify({revision:'old',storage:'indexeddb-v1'}));}
@@ -173,4 +173,25 @@ test('a different value for the same outside PIN still pauses catch-up',async()=
  assert.equal(f.puts,0);
  assert.match(f.nodes.get('cloudSyncStatus').textContent,/Cloud and local data differ/);
  assert.deepEqual(JSON.parse(f.localStorage.getItem(settings)),local[settings]);
+});
+
+test('conflict details identify order fields and rooms without printing private values',async()=>{
+ const settings='blacksmith-internal-items-v1',rooms='blacksmith-occupied-pickup-locations-v1';
+ const order={id:'sample-order',orderName:'Sample customer',privateNotes:'original'};
+ const baseline={[KEY]:[order],[settings]:{outsidePickupPins:{'C|11':'1000'}},[rooms]:[]};
+ const local={[KEY]:[{...order,privateNotes:'private local text'}],[settings]:{outsidePickupPins:{'C|11':'1111'}},[rooms]:[]};
+ const cloud={[KEY]:[order],[settings]:{outsidePickupPins:{'C|11':'2222'}},[rooms]:['C|12']};
+ const f=await fixture({storedState:true,startingData:local,baselineData:baseline,fetchCloud:async()=>({
+  ok:true,status:200,json:async()=>({revision:'new',backup:{...backup([]),data:cloud}})
+ })});
+ const panel=f.nodes.get('cloudSyncStatus').siblings.find(node=>node.id==='cloudSyncDifferences');
+ assert.equal(panel.hidden,false);
+ const text=node=>[node.textContent,...node.children.map(text)].join(' ');
+ const report=text(panel);
+ assert.match(report,/Sample customer.*This device changed.*Private notes/);
+ assert.match(report,/Outside-room PIN · C11 · Both changed/);
+ assert.match(report,/Vault C12 · Cloud changed · Occupied in cloud/);
+ assert.doesNotMatch(report,/1111|2222|private local text/);
+ assert.equal(f.puts,0);
+ assert.equal(f.reloads,0);
 });
