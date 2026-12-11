@@ -2,6 +2,10 @@
 
 Dated, readable records for ChatGPT, Codex and the owner. This log begins with November 7, 2026; earlier repository commits remain the source for older changes. Current source may supersede a dated snapshot.
 
+## December 11, 2026 — remove and restore library listings
+
+The blueprint editor now offers Remove from library. Removed listings stay out of library results and can be restored from Removed blueprints. Shop availability remains controlled separately. [Update details](docs/updates/2026-12-11-blueprint-removal.md)
+
 ## December 11, 2026 — simplify blueprint classification
 
 Blueprint type now determines regular/platform saddle placement and equipment category. Saddle blueprints no longer repeat the same choice under Shop section; equipment keeps its distinct tier selection. [Update details](docs/updates/2026-12-11-blueprint-type.md)

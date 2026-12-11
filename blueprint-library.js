@@ -15,6 +15,11 @@
   status.setAttribute('role', 'status');
   panel.querySelector('#blueprintCards').before(status);
 
+  const removedDetails=document.createElement('details');
+  const removedSummary=document.createElement('summary');removedSummary.textContent='Removed blueprints';
+  const removedNote=document.createElement('p');removedNote.className='note';removedNote.textContent='Restore a listing here. Removing it from the library does not change shop availability.';
+  const removedList=document.createElement('div');removedDetails.append(removedSummary,removedNote,removedList);removedDetails.hidden=true;panel.querySelector('#blueprintCount').after(removedDetails);
+  function hiddenBlueprints(prefs){return Array.isArray(prefs.blueprintLibraryHidden)?prefs.blueprintLibraryHidden.filter(key=>typeof key==='string'):[];}
   const addBlueprint = document.createElement('button');
   addBlueprint.type = 'button';
   addBlueprint.className = 'btn btn-primary';
@@ -202,6 +207,13 @@
     save.type = 'submit';
     save.className = 'btn btn-primary';
     save.textContent = 'Save blueprint';
+    if(!adding){
+      const remove=document.createElement('button');remove.type='button';remove.className='btn btn-secondary';remove.textContent='Remove from library';
+      const removeNote=document.createElement('p');removeNote.className='note';removeNote.textContent='Removal hides this library listing and can be reversed under Removed blueprints. Shop availability is unchanged.';
+      form.append(removeNote);
+      remove.addEventListener('click',()=>{try{const prefs=readPrefs();prefs.blueprintLibraryHidden=[...new Set([...hiddenBlueprints(prefs),row.key])];localStorage.setItem(prefsKey,JSON.stringify(prefs));filter();removedDetails.open=true;dialog.close();status.textContent=name+' removed from the library. You can restore it under Removed blueprints.';}catch(error){message.textContent='Could not remove the blueprint. '+error.message;}});
+      actions.append(remove);
+    }
     actions.append(cancel, save);
     form.append(message, actions);
     dialog.addEventListener('close', () => {
@@ -380,6 +392,7 @@
   const categoryOrder = ['regular','platform','teksaddles','tier1','tier2','cursed1','cursed2','library-only'];
   const alphabetic = (a, b) => a.localeCompare(b, undefined, {sensitivity: 'base', numeric: true});
   function filter() {
+    let hidden;try{hidden=new Set(hiddenBlueprints(readPrefs()));}catch(_){status.textContent='Removed blueprint settings could not be loaded.';return;}
     const query = panel.querySelector('#blueprintSearch').value.trim().toLowerCase();
     const root = panel.querySelector('#blueprintCards');
     const selected = category.value;
@@ -404,7 +417,7 @@
       }
       let visible = 0;
       for (const row of cards.filter(row => row.group === group).sort((a,b) => alphabetic(a.name,b.name))) {
-        row.card.hidden = !(category.value === 'all' || group === category.value) || !row.search.includes(query);
+        row.card.hidden = hidden.has(row.key) || !(category.value === 'all' || group === category.value) || !row.search.includes(query);
         if (!row.card.hidden) { visible++; count++; }
         section.grid.append(row.card);
       }
@@ -412,6 +425,10 @@
       root.append(section.element);
     }
     for (const [group, section] of categorySections) if (!groups.includes(group)) section.element.hidden = true;
+    removedList.replaceChildren();
+    const removed=cards.filter(row=>hidden.has(row.key)).sort((a,b)=>alphabetic(a.name,b.name));
+    removedDetails.hidden=!removed.length;removedSummary.textContent='Removed blueprints ('+removed.length+')';
+    for(const row of removed){const line=document.createElement('p'),restore=document.createElement('button');restore.type='button';restore.className='btn btn-secondary';restore.textContent='Restore '+row.name;restore.setAttribute('aria-label','Restore '+row.name+' · '+labels[row.group]);restore.addEventListener('click',()=>{try{const prefs=readPrefs();prefs.blueprintLibraryHidden=hiddenBlueprints(prefs).filter(key=>key!==row.key);localStorage.setItem(prefsKey,JSON.stringify(prefs));filter();status.textContent=row.name+' restored to the library.';panel.querySelector('#blueprintSearch').focus();}catch(error){status.textContent='Could not restore the blueprint. '+error.message;}});line.append(restore);removedList.append(line);}
     panel.querySelector('#blueprintCount').textContent = count + ' recipe' + (count === 1 ? '' : 's') + (count ? '' : ' · No matching recipes.');
   }
   panel.querySelector('#blueprintSearch').addEventListener('input',filter);category.addEventListener('change',filter);filter();
