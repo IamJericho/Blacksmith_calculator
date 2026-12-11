@@ -69,7 +69,8 @@
       shopGroup.className = 'form-select';
       for (const group of ['regular','platform','tier1','tier2','cursed1','cursed2']) shopGroup.add(new Option(labels[group], group));
       shopGroup.value = entry.shopGroup || 'regular';
-      groupLabel.append('Shop section', shopGroup);
+      const groupCaption=document.createTextNode('Shop section');
+      groupLabel.append(groupCaption, shopGroup);
       const categoryLabel = document.createElement('label');
       shopCategory = document.createElement('select');
       shopCategory.className = 'form-select';
@@ -78,10 +79,20 @@
       categoryLabel.append('Equipment category', shopCategory);
       saleFields.append(groupLabel, categoryLabel);
       function updateSaleFields() {
+        const type=typeInput.value;
+        const saddleGroup={'Saddles':'regular','Platform Saddles':'platform'}[type];
+        const equipmentCategory={'Armor':'armor','Weapons':'weapons','Tools':'tools'}[type];
+        for(const option of shopGroup.options){option.hidden=option.disabled=!!equipmentCategory&&['regular','platform'].includes(option.value);}
+        if(saddleGroup){shopGroup.value=saddleGroup;shopCategory.value='';}
+        else if(equipmentCategory){if(!['tier1','tier2','cursed1','cursed2'].includes(shopGroup.value))shopGroup.value='tier1';shopCategory.value=equipmentCategory;}
+        else if(!shopCategory.value)shopCategory.value='armor';
         saleFields.hidden = !forSale.checked;
-        categoryLabel.hidden = ['regular','platform'].includes(shopGroup.value);
+        groupLabel.hidden = !!saddleGroup;
+        groupCaption.textContent=equipmentCategory?'Equipment tier':'Shop section';
+        categoryLabel.hidden = !!saddleGroup||!!equipmentCategory||['regular','platform'].includes(shopGroup.value);
       }
       forSale.addEventListener('change', updateSaleFields);
+      typeInput.addEventListener('change', updateSaleFields);
       shopGroup.addEventListener('change', updateSaleFields);
       updateSaleFields();
       form.append(saleLabel, saleFields);
