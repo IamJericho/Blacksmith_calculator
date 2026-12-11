@@ -4,7 +4,7 @@ Dated, readable records for ChatGPT, Codex and the owner. This log begins with N
 
 ## December 10, 2026 — save changes across shared operational data
 
-With a compatible Worker, routine saves send changed orders, history records, blueprints, inventory, rooms, and settings. The Worker checks for overlapping edits and commits each batch together. Deliberate backup restores still use the full snapshot. Pending publication. [Update details](docs/updates/2026-12-10-order-patch.md)
+With a compatible Worker, routine saves send changed orders, history records, blueprints, inventory, rooms, and settings. The Worker checks for overlapping edits and commits each batch together. Deliberate backup restores still use the full snapshot. Published December 11, 2026, after Worker-first deployment and verification. [Update details](docs/updates/2026-12-10-order-patch.md)
 
 ## December 10, 2026 — edit Blueprint Library names
 
