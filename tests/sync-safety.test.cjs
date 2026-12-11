@@ -235,3 +235,27 @@ test('different packed quantities remain protected and are shown item by item',a
  const text=node=>[node.textContent,...node.children.map(text)].join(' ');
  assert.match(text(panel),/Packed Gas Mask · Both changed · This device: 2 · Cloud: 3 · Last sync: 1/);
 });
+
+test('an eligible active-order edit sends only changed records without a pre-save download',async()=>{
+ const one={id:'one',paid:false},two={id:'two',paid:false};
+ const calls=[];
+ const f=await fixture({
+  startingData:{[KEY]:[one,two]},
+  fetchCloud:async options=>{
+   calls.push(options.method);
+   if(options.method==='POST'){
+    assert.deepEqual(JSON.parse(options.body),{
+     revision:'cloud-1',orders:[{id:'one',before:one,after:{...one,paid:true}}]
+    });
+    return {ok:true,status:200,json:async()=>({revision:'cloud-2',rebased:false})};
+   }
+   return {ok:true,status:200,json:async()=>({revision:'cloud-1',backup:backup([one,two]),orderPatch:true})};
+  }
+ });
+ f.localStorage.setItem(KEY,JSON.stringify([{...one,paid:true},two]));
+ await f.nodes.get('saveCloudSync').click();
+ for(let i=0;i<8;i++)await new Promise(setImmediate);
+ assert.deepEqual(calls,['GET','POST']);
+ assert.match(f.nodes.get('cloudSyncStatus').textContent,/Cloud saved at/);
+ assert.equal(f.reloads,0);
+});

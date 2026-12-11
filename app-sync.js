@@ -21,7 +21,7 @@
     const message=editBlocked()?'Editing is paused until the latest cloud data loads.':'';
     if(editNotice.textContent!==message)editNotice.textContent=message;
   }
-  function updateBadge(){updateEditNotice();let state=!navigator.onLine?'Offline':paused&&!reconnectOnReturn?'Needs attention':busy?(requestMethod==='PUT'?'Saving…':'Checking…'):reconnectOnReturn?'Retrying…':!connected?'Not connected':timer?'Changes pending':'Saved';badge.textContent='Cloud: '+state;badge.dataset.state=state==='Saved'?'saved':['Saving…','Checking…','Retrying…','Changes pending'].includes(state)?'saving':'attention';badge.title='Open cloud sync settings. '+(status.textContent||'');if(badgeAnnouncement.textContent!==badge.textContent)badgeAnnouncement.textContent=badge.textContent;savedTime.textContent=meta.lastSavedAt?'Last successful cloud save from this device: '+new Date(meta.lastSavedAt).toLocaleString(): 'No successful cloud upload recorded on this device yet. Local changes are saved separately in this browser.';}
+  function updateBadge(){updateEditNotice();let state=!navigator.onLine?'Offline':paused&&!reconnectOnReturn?'Needs attention':busy?(requestMethod==='PUT'||requestMethod==='POST'?'Saving…':'Checking…'):reconnectOnReturn?'Retrying…':!connected?'Not connected':timer?'Changes pending':'Saved';badge.textContent='Cloud: '+state;badge.dataset.state=state==='Saved'?'saved':['Saving…','Checking…','Retrying…','Changes pending'].includes(state)?'saving':'attention';badge.title='Open cloud sync settings. '+(status.textContent||'');if(badgeAnnouncement.textContent!==badge.textContent)badgeAnnouncement.textContent=badge.textContent;savedTime.textContent=meta.lastSavedAt?'Last successful cloud save from this device: '+new Date(meta.lastSavedAt).toLocaleString(): 'No successful cloud upload recorded on this device yet. Local changes are saved separately in this browser.';}
 
   new MutationObserver(updateBadge).observe(status,{childList:true,characterData:true,subtree:true});window.addEventListener('offline',updateBadge);
 
@@ -216,7 +216,7 @@
     }catch(error){recoveryStatus.textContent=error.message;}finally{db?.close();}
   });
   async function request(method='GET',payload){
-    if(method==='PUT'&&!navigator.onLine){
+    if(method!=='GET'&&!navigator.onLine){
       throw Error('Offline edits cannot be uploaded. Reconnect to load the shared cloud copy.');
     }
     const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),20000);requestMethod=method;reconnectOnReturn=false;updateBadge();
@@ -479,7 +479,71 @@
       updateBadge();
     }
   }
-  async function save(){if(!connected||paused||!cloudCurrent||!navigator.onLine)return;if(busy){timer=setTimeout(()=>{timer=null;save();},300);return;}busy=true;let saved=null;try{const latest=await request();if(latest.revision!==meta.revision){cloudCurrent=false;if(await receiveLatest(latest))return;if(!await mergeCourierUpdates(latest)){remote=latest;offer();return;}cloudCurrent=true;}const local=snapshot();saved=canonical(local.data);if(localMatchesBase()){status.textContent='Cloud up to date.';return;}status.textContent='Saving private cloud data…';const result=await request('PUT',{revision:meta.revision??null,backup:local});meta={revision:result.revision,base:saved,lastSavedAt:new Date().toISOString()};await remember();remote={revision:result.revision,backup:local};editedThisSession=canonical(snapshot().data)!==saved;status.textContent='Cloud saved at '+new Date().toLocaleTimeString();}catch(error){paused=true;status.textContent=syncErrorMessage(error)+' Local data and file backups remain available.';}finally{busy=false;if(connected&&!paused&&saved&&canonical(snapshot().data)!==saved)schedule();updateBadge();}}
+  function orderPatch(local){
+    if(!remote?.orderPatch||!meta.base||!meta.revision)return null;
+    const base=JSON.parse(meta.base);
+    const roomKey='blacksmith-occupied-pickup-locations-v1';
+    if(keys.some(key=>key!==ordersKey&&key!==roomKey&&canonical(base[key])!==canonical(local[key])))return null;
+    const previous=base[ordersKey]||[],current=local[ordersKey]||[];
+    const before=new Map(previous.map(order=>[order?.id,order]));
+    const after=new Map(current.map(order=>[order?.id,order]));
+    if(before.size!==previous.length||after.size!==current.length)return null;
+    const ids=[...new Set([...before.keys(),...after.keys()])];
+    if(ids.some(id=>typeof id!=='string'||!id))return null;
+    const expectedOrder=ids.filter(id=>after.has(id));
+    if(expectedOrder.some((id,index)=>current[index].id!==id))return null;
+    const orders=ids.filter(id=>canonical(before.get(id))!==canonical(after.get(id)))
+      .map(id=>({id,before:before.get(id)??null,after:after.get(id)??null}));
+    const occupancy=canonical(base[roomKey])===canonical(local[roomKey])
+      ? undefined : {before:base[roomKey]||[],after:local[roomKey]||[]};
+    if(orders.length>500||(!orders.length&&!occupancy))return null;
+    return {revision:meta.revision,orders,occupancy};
+  }
+  async function save(){
+    if(!connected||paused||!cloudCurrent||!navigator.onLine)return;
+    if(busy){timer=setTimeout(()=>{timer=null;save();},300);return;}
+    busy=true;
+    let saved=null,refresh=false;
+    try{
+      let local=snapshot();
+      if(localMatchesBase()){status.textContent='Cloud up to date.';return;}
+      const patch=orderPatch(local.data);
+      if(!patch){
+        const latest=await request();
+        if(latest.revision!==meta.revision){
+          cloudCurrent=false;
+          if(await receiveLatest(latest))return;
+          if(!await mergeCourierUpdates(latest)){remote=latest;offer();return;}
+          cloudCurrent=true;
+        }
+        local=snapshot();
+        if(localMatchesBase()){status.textContent='Cloud up to date.';return;}
+      }else cloudCurrent=false;
+      saved=canonical(local.data);
+      status.textContent='Saving private cloud data…';
+      const result=await request(patch?'POST':'PUT',patch||{revision:meta.revision??null,backup:local});
+      const lastSavedAt=new Date().toISOString();
+      editedThisSession=canonical(snapshot().data)!==saved;
+      if(result.rebased){
+        meta={...meta,lastSavedAt};
+        refresh=true;
+        return;
+      }
+      meta={revision:result.revision,base:saved,lastSavedAt};
+      await remember();
+      remote={revision:result.revision,backup:local,orderPatch:remote?.orderPatch};
+      cloudCurrent=navigator.onLine;
+      status.textContent='Cloud saved at '+new Date().toLocaleTimeString();
+    }catch(error){
+      paused=true;
+      status.textContent=syncErrorMessage(error)+' Local data and file backups remain available.';
+    }finally{
+      busy=false;
+      if(refresh)await connect();
+      else if(connected&&!paused&&saved&&canonical(snapshot().data)!==saved)schedule();
+      updateBadge();
+    }
+  }
   function schedule(){if(!connected||paused||applying||!cloudCurrent||!navigator.onLine||localMatchesBase())return;clearTimeout(timer);timer=null;status.textContent='Local changes waiting to sync…';timer=setTimeout(()=>{timer=null;save();},2000);updateBadge();}
   const originalSet=Storage.prototype.setItem,originalRemove=Storage.prototype.removeItem;
   function shouldTrackWrite(storage,key){

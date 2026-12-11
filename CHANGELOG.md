@@ -2,6 +2,10 @@
 
 Dated, readable records for ChatGPT, Codex and the owner. This log begins with November 7, 2026; earlier repository commits remain the source for older changes. Current source may supersede a dated snapshot.
 
+## December 10, 2026 — save changed active orders
+
+With a compatible Worker, eligible active-order and room occupancy edits send only the changed records. The Worker checks for overlapping edits and commits the changes together. Other saves still use the full snapshot. Pending publication. [Update details](docs/updates/2026-12-10-order-patch.md)
+
 ## December 10, 2026 — edit Blueprint Library names
 
 Built-in blueprints now have an editable library display name. Renaming one preserves its catalog identity, recipe, stats and price. Pending publication. [Update details](docs/updates/2026-12-10-blueprint-names.md)
