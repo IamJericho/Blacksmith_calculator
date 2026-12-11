@@ -4,4 +4,4 @@ When adding or editing a custom blueprint, Blueprint type now determines the sho
 
 For sale, calculated price, surcharge, materials and blueprint stats remain available. No saved blueprint is changed until Save blueprint is used. Existing equipment tiers are retained when compatible with the chosen type. Pricing rules and existing order quotes are unchanged.
 
-Validation checks type-to-shop mapping, preserved equipment tiers and visible field selection with fake controls; the shared script syntax and asset version are checked. Native labels and change events are retained. Full accessibility, screen-reader and physical-device coverage are not claimed. Publication pending.
+Validation checks type-to-shop mapping, preserved equipment tiers and visible field selection with fake controls; the shared script syntax and asset version are checked. Native labels and change events are retained. Full accessibility, screen-reader and physical-device coverage are not claimed. Published to GitHub Pages; the live library script and owner page match the verified files.
