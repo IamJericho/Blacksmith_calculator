@@ -1,5 +1,6 @@
 (function(){
   function refresh() {
+    window.blacksmithRestoreUnavailableRows?.();
     const active = new Set();
     for (const entry of window.blacksmithCustomShopItems || []) {
       const dataName = entry.category ? entry.category + '|' + entry.name : entry.name;
@@ -35,6 +36,7 @@
       cell.append(price, document.createTextNode(' TEK'), alternative);
     }
     for (const row of document.querySelectorAll('tr[data-custom-blueprint-id]')) if (!active.has(row.dataset.customBlueprintId)) row.remove();
+    window.blacksmithApplyBlueprintAvailability?.();
     window.dispatchEvent(new Event('blacksmith-blueprint-pricing-change'));
   }
   window.addEventListener('blacksmith-custom-shop-change', refresh);

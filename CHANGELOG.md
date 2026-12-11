@@ -4,7 +4,7 @@ Dated, readable records for ChatGPT, Codex and the owner. This log begins with N
 
 ## December 11, 2026 — remove and restore library listings
 
-The blueprint editor now offers Remove from library. Removed listings stay out of library results and can be restored from Removed blueprints. Shop availability remains controlled separately. [Update details](docs/updates/2026-12-11-blueprint-removal.md)
+The blueprint editor now offers Remove from library. Removed listings stay out of library results and can be restored from Removed blueprints. Removal also hides built-in and custom blueprints from new-order choices and the customer calculator after cloud save and refresh. Existing orders are preserved. [Update details](docs/updates/2026-12-11-blueprint-removal.md)
 
 ## December 11, 2026 — simplify blueprint classification
 

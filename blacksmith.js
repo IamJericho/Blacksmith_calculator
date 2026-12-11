@@ -518,6 +518,37 @@ window.blacksmithApplyCustomBlueprints = function(entries) {
   window.dispatchEvent(new Event('blacksmith-custom-shop-change'));
 };
 
+// Keep recipe identities intact for existing orders while removing unavailable rows from new-order pickers.
+let unavailableBlueprints=[];
+const unavailableRows=new Map();
+window.blacksmithRestoreUnavailableRows=function(){
+  for(const [row,{marker,select,disabled}] of unavailableRows){if(marker.parentNode)marker.replaceWith(row);select.disabled=disabled;}
+  unavailableRows.clear();
+};
+window.blacksmithApplyBlueprintAvailability=function(hidden=unavailableBlueprints){
+  unavailableBlueprints=Array.isArray(hidden)?hidden.filter(key=>typeof key==='string'):[];
+  window.blacksmithRestoreUnavailableRows();
+  if(typeof document==='undefined')return;
+  const unavailable=new Set(unavailableBlueprints);let cleared=false;
+  for(const select of document.querySelectorAll('select[data-group][data-name]')){
+    const row=select.closest('tr');if(!row)continue;
+    const parts=select.dataset.name.split('|'),group=select.dataset.group;
+    const category=['regular','platform','teksaddles'].includes(group)?'':parts.shift();
+    const name=['regular','platform','teksaddles'].includes(group)?select.dataset.name:parts.join('|');
+    const key=row.dataset.customBlueprintId?'custom:'+row.dataset.customBlueprintId:JSON.stringify([group,category,name]);
+    // Initial table rows may precede the custom-row marker.
+    const custom=(window.blacksmithCustomShopItems||[]).find(item=>item.group===group&&item.name===name&&(item.category||'')===category);
+    if(!unavailable.has(key)&&!(custom&&unavailable.has('custom:'+custom.id)))continue;
+    if(Number(select.value)>0)cleared=true;
+    select.value='0';const disabled=select.disabled;select.disabled=true;
+    const marker=document.createComment('Unavailable blueprint');row.replaceWith(marker);unavailableRows.set(row,{marker,select,disabled});
+  }
+  if(cleared){let notice=document.getElementById('blueprintAvailabilityStatus');if(!notice){notice=document.createElement('p');notice.id='blueprintAvailabilityStatus';notice.className='note';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');(document.querySelector('main')||document.body).prepend(notice);}notice.textContent='An item in your selection is no longer available. Please review your order.';}
+  if(typeof window.calc==='function')window.calc();
+  window.dispatchEvent(new Event('blacksmith-blueprint-availability-change'));
+};
+if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',()=>window.blacksmithApplyBlueprintAvailability(),{once:true});
+
 window.blacksmithSkiffPricing=function(base,otherCount,skiffs,delivery){const included=delivery?skiffs:0,skiffTek=included&&otherCount===0?window.BLACKSMITH.saddles.teksaddles.Skiff.tek:0;return {included,skiffTek,deliveryFee:delivery&&(otherCount||included)?(included&&!otherCount?0:Math.max(100,Math.ceil(base*.25))):0};};
 
 window.blacksmithOrderNotes=function(items,includeFeedback=true){
@@ -528,11 +559,12 @@ window.blacksmithOrderNotes=function(items,includeFeedback=true){
 (()=>{
  const valid=v=>Number.isSafeInteger(v)&&v>=0&&v<=1000000000;
  const apply=value=>{if(!valid(value))return;BLACKSMITH.saddles.teksaddles.Skiff.tek=value;if(typeof document!=='undefined')for(const node of document.querySelectorAll('[data-skiff-price]'))node.textContent=String(value);window.dispatchEvent(new Event('blacksmith-shop-pricing-change'));if(typeof window.calc==='function')window.calc();};
- try{if(window.BAuth?.state){const prefs=JSON.parse(localStorage.getItem('blacksmith-internal-items-v1')||'{}');apply(prefs.shopPricing?.skiffTek);window.blacksmithApplyBlueprintPricing(prefs.blueprintEdits);window.blacksmithApplyCustomBlueprints(prefs.customBlueprints);}}catch{}
+ try{if(window.BAuth?.state){const prefs=JSON.parse(localStorage.getItem('blacksmith-internal-items-v1')||'{}');apply(prefs.shopPricing?.skiffTek);window.blacksmithApplyBlueprintPricing(prefs.blueprintEdits);window.blacksmithApplyCustomBlueprints(prefs.customBlueprints);window.blacksmithApplyBlueprintAvailability(prefs.blueprintLibraryHidden||[]);}}catch{}
  if(typeof fetch==='function')fetch('https://blacksmith-sync.h255y626rp.workers.dev/public',{signal:AbortSignal.timeout(15000)}).then(r=>r.ok?r.json():null).then(data=>{if (!data) return;
    apply(data.shopPricing?.skiffTek);
    if (typeof document === 'undefined' || !document.getElementById('blueprintLibraryPanel')) {
      window.blacksmithApplyBlueprintPricing(data.shopPricing?.blueprints);
      window.blacksmithApplyCustomBlueprints(data.shopPricing?.customBlueprints);
+     window.blacksmithApplyBlueprintAvailability(data.shopPricing?.unavailableBlueprints||[]);
    }}).catch(()=>{});
 })();
