@@ -479,25 +479,47 @@
       updateBadge();
     }
   }
-  function orderPatch(local){
-    if(!remote?.orderPatch||!meta.base||!meta.revision)return null;
-    const base=JSON.parse(meta.base);
-    const roomKey='blacksmith-occupied-pickup-locations-v1';
-    if(keys.some(key=>key!==ordersKey&&key!==roomKey&&canonical(base[key])!==canonical(local[key])))return null;
-    const previous=base[ordersKey]||[],current=local[ordersKey]||[];
-    const before=new Map(previous.map(order=>[order?.id,order]));
-    const after=new Map(current.map(order=>[order?.id,order]));
-    if(before.size!==previous.length||after.size!==current.length)return null;
-    const ids=[...new Set([...before.keys(),...after.keys()])];
-    if(ids.some(id=>typeof id!=='string'||!id))return null;
-    const expectedOrder=ids.filter(id=>after.has(id));
-    if(expectedOrder.some((id,index)=>current[index].id!==id))return null;
-    const orders=ids.filter(id=>canonical(before.get(id))!==canonical(after.get(id)))
-      .map(id=>({id,before:before.get(id)??null,after:after.get(id)??null}));
-    const occupancy=canonical(base[roomKey])===canonical(local[roomKey])
-      ? undefined : {before:base[roomKey]||[],after:local[roomKey]||[]};
-    if(orders.length>500||(!orders.length&&!occupancy))return null;
-    return {revision:meta.revision,orders,occupancy};
+  function dataPatch(local){
+    if(!remote?.dataPatch||!meta.base||!meta.revision)return null;
+    const base=JSON.parse(meta.base),changes=[];
+    const recordKeys=new Map([
+      [ordersKey,'id'],[settingsKey+'/orderHistory','id'],[settingsKey+'/customBlueprints','customId']
+    ]);
+    const dictionaries=new Set(['blueprintEdits','outsidePickupPins','outsidePickupTradeTypes','outsidePickupFaceToFace','items','shopPricing']);
+    const object=value=>value&&typeof value==='object'&&!Array.isArray(value);
+    const list=value=>value===undefined?[]:[value];
+    const equal=(a,b)=>canonical(a)===canonical(b);
+    function add(path,before,after,record,prepend){
+      if(!equal(before,after))changes.push({path,before:list(before),after:list(after),record,prepend});
+    }
+    function diff(path,before,after){
+      if(equal(before,after))return;
+      const [section,field]=path,identity=recordKeys.get(path.join('/'));
+      if(identity&&Array.isArray(before)&&Array.isArray(after)){
+        const previous=new Map(before.map(row=>[row?.[identity],row]));
+        const current=new Map(after.map(row=>[row?.[identity],row]));
+        const ids=[...current.keys()];
+        const retained=[...previous.keys()].filter(id=>current.has(id));
+        const added=ids.filter(id=>!previous.has(id));
+        const prepend=added.length>0&&equal(ids,[...added,...retained]);
+        if(previous.size===before.length&&current.size===after.length&&
+          [...previous.keys(),...ids].every(id=>typeof id==='string'&&id)&&
+          (prepend||equal(ids,[...retained,...added]))){
+          for(const [id,row] of previous)add(path,row,current.get(id),id);
+          for(const id of prepend?[...added].reverse():added)add(path,undefined,current.get(id),id,prepend);
+          return;
+        }
+      }
+      const fields=path.length===1&&section!==ordersKey&&(object(before)||before===undefined)&&object(after);
+      const entries=path.length===2&&section===settingsKey&&dictionaries.has(field)&&
+        (object(before)||before===undefined)&&object(after);
+      if(fields||entries){
+        for(const key of new Set([...Object.keys(before||{}),...Object.keys(after)]))diff([...path,key],before?.[key],after[key]);
+      }else add(path,before,after);
+    }
+    for(const key of keys)diff([key],base[key],local[key]);
+    if(!changes.length||changes.length>500)return null;
+    return {revision:meta.revision,changes};
   }
   async function save(){
     if(!connected||paused||!cloudCurrent||!navigator.onLine)return;
@@ -507,7 +529,7 @@
     try{
       let local=snapshot();
       if(localMatchesBase()){status.textContent='Cloud up to date.';return;}
-      const patch=orderPatch(local.data);
+      const patch=dataPatch(local.data);
       if(!patch){
         const latest=await request();
         if(latest.revision!==meta.revision){
@@ -531,7 +553,7 @@
       }
       meta={revision:result.revision,base:saved,lastSavedAt};
       await remember();
-      remote={revision:result.revision,backup:local,orderPatch:remote?.orderPatch};
+      remote={revision:result.revision,backup:local,dataPatch:remote?.dataPatch};
       cloudCurrent=navigator.onLine;
       status.textContent='Cloud saved at '+new Date().toLocaleTimeString();
     }catch(error){

@@ -245,11 +245,11 @@ test('an eligible active-order edit sends only changed records without a pre-sav
    calls.push(options.method);
    if(options.method==='POST'){
     assert.deepEqual(JSON.parse(options.body),{
-     revision:'cloud-1',orders:[{id:'one',before:one,after:{...one,paid:true}}]
+     revision:'cloud-1',changes:[{path:[KEY],record:'one',before:[one],after:[{...one,paid:true}]}]
     });
     return {ok:true,status:200,json:async()=>({revision:'cloud-2',rebased:false})};
    }
-   return {ok:true,status:200,json:async()=>({revision:'cloud-1',backup:backup([one,two]),orderPatch:true})};
+   return {ok:true,status:200,json:async()=>({revision:'cloud-1',backup:backup([one,two]),dataPatch:true})};
   }
  });
  f.localStorage.setItem(KEY,JSON.stringify([{...one,paid:true},two]));
@@ -258,4 +258,28 @@ test('an eligible active-order edit sends only changed records without a pre-sav
  assert.deepEqual(calls,['GET','POST']);
  assert.match(f.nodes.get('cloudSyncStatus').textContent,/Cloud saved at/);
  assert.equal(f.reloads,0);
+});
+
+test('one save sends individual inventory, history and blueprint changes together',async()=>{
+ const preferences='blacksmith-internal-items-v1',inventory='blacksmith-material-inventory-v1';
+ const old={id:'old'},entry={id:'new'},data={[KEY]:[],[preferences]:{orderHistory:[old],blueprintEdits:{sample:{displayName:'Old'}}},[inventory]:{F:{dedis:1}}};
+ const calls=[];
+ const f=await fixture({startingData:data,fetchCloud:async options=>{
+  calls.push(options.method);
+  if(options.method==='POST'){
+   assert.deepEqual(JSON.parse(options.body).changes,[
+    {path:[inventory,'F'],before:[{dedis:1}],after:[{dedis:2}]},
+    {path:[preferences,'blueprintEdits','sample'],before:[{displayName:'Old'}],after:[{displayName:'New'}]},
+    {path:[preferences,'orderHistory'],record:'new',before:[],after:[entry],prepend:true}
+   ]);
+   return {ok:true,status:200,json:async()=>({revision:'cloud-2',rebased:false})};
+  }
+  return {ok:true,status:200,json:async()=>({revision:'cloud-1',dataPatch:true,backup:{...backup([]),data}})};
+ }});
+ f.localStorage.setItem(inventory,JSON.stringify({F:{dedis:2}}));
+ f.localStorage.setItem(preferences,JSON.stringify({orderHistory:[entry,old],blueprintEdits:{sample:{displayName:'New'}}}));
+ await f.nodes.get('saveCloudSync').click();
+ for(let i=0;i<8;i++)await new Promise(setImmediate);
+ assert.deepEqual(calls,['GET','POST']);
+ assert.match(f.nodes.get('cloudSyncStatus').textContent,/Cloud saved at/);
 });
